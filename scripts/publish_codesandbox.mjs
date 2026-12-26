@@ -2,8 +2,9 @@
 // Creates a public static sandbox containing the app; preview URL: https://<id>.csb.app/
 // Usage: node publish_codesandbox.mjs
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const APP = "/home/z/my-project/download/unidrop.html";
+const APP = fileURLToPath(new URL("../download/unidrop.html", import.meta.url));
 const html = readFileSync(APP, "utf8");
 
 // Static template: index.html at the root, no package.json -> CSB "static" sandbox.

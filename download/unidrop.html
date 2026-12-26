@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Qtzp+Xg52j/zgIHNZbGX4mADnDCbghdwQlZHGtHV0Zs=' 'self'; style-src 'sha256-YGW5N9ZYAiVtsRMpGS7HLNfncTrS0VaA2TFAOeZKqlE=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#0a0e1f">
@@ -51,7 +53,9 @@ header.top{display:flex; align-items:center; justify-content:space-between; gap:
 @keyframes pulse{50%{opacity:.35}}
 #peerChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 #peerChips:empty{display:none}
-#peerChips span{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.8rem;color:var(--dim)}
+#peerChips span{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 12px;font-size:.8rem;color:var(--dim)}
+#peerChips .kick{background:transparent;border:0;color:var(--dim);padding:0 3px;min-height:20px;font-size:.8rem;border-radius:999px}
+#peerChips .kick:hover{color:var(--bad)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
   padding:clamp(16px,3vw,24px);margin-bottom:18px;backdrop-filter:blur(14px)}
 .card h2{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:1.1rem}
@@ -65,10 +69,10 @@ header.top{display:flex; align-items:center; justify-content:space-between; gap:
 .tab.active{background:linear-gradient(135deg,rgba(109,141,255,.28),rgba(49,208,198,.28));color:var(--tx)}
 .row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
 .row>*{min-width:0}
-input[type=text],textarea,select{
+input[type=text],input[type=password],textarea,select{
   width:100%;background:rgba(0,0,0,.32);border:1px solid var(--line);border-radius:11px;color:var(--tx);
   padding:11px 13px;font:inherit;outline:0}
-input[type=text]:focus,textarea:focus,select:focus{border-color:var(--acc)}
+input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{border-color:var(--acc)}
 textarea{resize:vertical}
 textarea.code{font-family:var(--mono);font-size:11px;line-height:1.5;color:#b9c6ff;word-break:break-all;min-height:74px}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
@@ -142,18 +146,23 @@ details .body b{color:var(--tx)}
 .pcard p{margin:0 0 16px;color:var(--dim);font-size:.88rem;overflow-wrap:anywhere}
 .pcard .row{justify-content:flex-end}
 footer{color:var(--dim2);font-size:.78rem;text-align:center;line-height:1.7;margin-top:26px}
+.flex1{flex:1 1 180px}
+.flexpass{flex:1 1 200px}
+.mt10{margin-top:10px}
+.mt14{margin-top:14px}
+.mlauto{margin-left:auto}
+.ai{align-items:center}
+.sas{margin:0 0 10px}
+.resetbtn{margin-left:4px;padding:4px 8px;min-height:28px}
+.code-sm{min-height:64px}
+.code-md{min-height:86px}
+.lbl{color:var(--dim);font-size:.85rem;flex:none}
+.tipslist{margin:6px 0;padding-left:20px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--dim);font-size:.82rem;cursor:pointer}
+.chk input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+.noscr{text-align:center}
+.framewarn{text-align:center;padding:32px;font-family:system-ui,sans-serif;color:#e9edf8}
 footer a{color:var(--dim)}
-body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.iframe-mode #toasts{display:none}
-#stOverlay{position:fixed;inset:0;z-index:100;background:#05070f;color:#cfd6ee;overflow:auto;padding:22px;font-family:var(--mono);font-size:13px}
-#stOverlay h2{font-size:16px;margin:0 0 4px;color:#fff}
-#stOverlay .stmode{color:#8b93b5;margin-bottom:14px}
-#stOverlay .strow{padding:7px 10px;border-radius:8px;margin:4px 0;background:rgba(255,255,255,.05)}
-#stOverlay .strow.pass{border-left:3px solid var(--good)}
-#stOverlay .strow.fail{border-left:3px solid var(--bad);color:#ffb3c1}
-#stOverlay .strow.info{border-left:3px solid var(--acc);color:#8b93b5}
-#stBadge{margin-top:16px;font-size:20px;font-weight:800;padding:14px;border-radius:12px;text-align:center}
-#stBadge.pass{background:rgba(52,210,123,.16);color:var(--good);border:1px solid var(--good)}
-#stBadge.fail{background:rgba(255,92,122,.14);color:var(--bad);border:1px solid var(--bad)}
 @media (max-width:640px){
   .stepper{grid-template-columns:1fr}
   header.top{justify-content:center;text-align:center}
@@ -173,10 +182,12 @@ body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.i
   <div class="chip" id="meChip" title="This is how the other device will see you">
     <span class="avatar" id="meEmoji">🔌</span>
     <span><b id="meName">…</b><small id="mePlatform">this device</small></span>
+    <button class="ghost sm resetbtn" id="meReset" type="button" title="Reset local device identity">↻</button>
   </div>
 </header>
 <main>
   <div class="status" id="statusBar"><span class="dot" id="statusDot"></span><span id="statusText">No devices connected yet — pair below</span></div>
+  <div id="sasBadge" class="note sas" hidden></div>
   <div id="peerChips"></div>
 
   <section class="card">
@@ -189,14 +200,17 @@ body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.i
     <div class="panel" id="panelRoom">
       <p class="hint">On <b>both</b> devices, enter the same room code. Works across different networks and even different continents — only the handshake touches public relays; your files never do.</p>
       <div class="row">
-        <input type="text" id="roomCode" placeholder="Room code, e.g. brave-otter-17" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1 1 180px">
-        <button class="ghost" id="roomDice" title="Generate a random code">🎲</button>
+        <input type="text" id="roomCode" class="flex1" placeholder="Room code (12+ chars), tap 🎲 for 130-bit code" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button class="ghost" id="roomDice" title="Generate a secure random room code">🎲</button>
       </div>
-      <button class="primary fullw" id="roomJoin" style="margin-top:10px">🔗 Connect via room</button>
+      <div class="row mt10">
+        <button class="primary flex1" id="roomJoin">🔗 Connect via room</button>
+        <button class="ghost" id="roomLock" hidden title="Prevent new devices from joining this room">🔓 Lock room</button>
+      </div>
       <div class="sharelink" id="roomLinkWrap" hidden>
-        <p>Or share this link — the other device connects automatically when it opens:</p>
+        <p>Or share this link — opens a join confirmation prompt on the other device:</p>
         <div class="row">
-          <input type="text" id="roomLink" readonly style="flex:1 1 180px">
+          <input type="text" id="roomLink" class="flex1" readonly>
           <button class="ghost" id="roomLinkCopy">Copy</button>
         </div>
         <div class="qrwrap"><img id="roomQR" alt="QR code with the room link" hidden></div>
@@ -209,23 +223,28 @@ body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.i
         <div class="stepcol">
           <h3>Option A · I create an invite</h3>
           <button class="primary fullw" id="invCreate">Create invite</button>
-          <textarea class="code" id="invOffer" readonly placeholder="Your invite code appears here — send it to the other device (chat, email…)" style="min-height:86px"></textarea>
+          <textarea class="code code-md" id="invOffer" readonly placeholder="Your invite code appears here — send it to the other device (chat, email…)"></textarea>
           <button class="ghost fullw" id="invOfferCopy" disabled>⧉ Copy invite code</button>
           <div id="invReplyWrap" hidden>
             <h4>3 · Paste the reply the other device sends back:</h4>
-            <textarea class="code" id="invReplyIn" placeholder="Paste reply code here" style="min-height:64px"></textarea>
+            <textarea class="code code-sm" id="invReplyIn" placeholder="Paste reply code here"></textarea>
             <button class="primary fullw" id="invAcceptReply">Complete connection</button>
           </div>
         </div>
         <div class="stepcol">
           <h3>Option B · I received an invite</h3>
-          <textarea class="code" id="invOfferIn" placeholder="Paste the invite you received" style="min-height:86px"></textarea>
+          <textarea class="code code-md" id="invOfferIn" placeholder="Paste the invite you received"></textarea>
           <button class="primary fullw" id="invAnswer">Create reply</button>
-          <textarea class="code" id="invAnswerOut" readonly placeholder="Reply code appears here — send it back to finish the connection" style="min-height:86px"></textarea>
+          <textarea class="code code-md" id="invAnswerOut" readonly placeholder="Reply code appears here — send it back to finish the connection"></textarea>
           <button class="ghost fullw" id="invAnswerCopy" disabled>⧉ Copy reply code</button>
         </div>
       </div>
     </div>
+    <div class="row mt14 ai">
+      <label for="e2eePass" class="lbl">🔐 E2EE passphrase</label>
+      <input type="password" id="e2eePass" class="flexpass" placeholder="Optional extra encryption passphrase (both devices must match)" autocomplete="off">
+    </div>
+    <label class="chk"><input type="checkbox" id="e2eeRequire"> Require E2EE passphrase (block unencrypted messages, files &amp; unauthenticated rooms)</label>
   </section>
 
   <section class="card">
@@ -247,7 +266,7 @@ body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.i
   </section>
 
   <section class="card">
-    <h2><span>3</span> Transfers</h2>
+    <h2><span>3</span> Transfers <button class="ghost sm mlauto" id="clearTransfers" type="button">🗑 Clear</button></h2>
     <h3 class="sub">Outgoing</h3>
     <ul class="tlist" id="outList"><li class="empty">Nothing sent yet.</li></ul>
     <h3 class="sub">Incoming</h3>
@@ -294,7 +313,7 @@ body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.i
     </details>
     <details>
       <summary>✅ Golden rules &amp; troubleshooting</summary>
-      <div class="body"><ul style="margin:6px 0;padding-left:20px">
+      <div class="body"><ul class="tipslist">
         <li><b>Keep this page open on both devices</b> until the transfer finishes — on iPhone, keep Safari in the foreground.</li>
         <li><b>Room codes are case-insensitive</b> and only devices that type the exact same code can see each other. Use an unguessable code for private transfers.</li>
         <li><b>No internet?</b> Use the <b>Invite code</b> tab — it works on the same Wi-Fi with no internet, and nothing ever touches a relay.</li>
@@ -306,8 +325,7 @@ body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.i
   </section>
 
   <footer>
-    <p>🔒 Peer-to-peer and encrypted end-to-end (DTLS). Files travel <b>directly between devices</b> — they are never uploaded to any server, and nothing is stored: history clears when you close the tab.</p>
-    <p><a href="?selftest=1">Run built-in self-test (direct)</a> · <a href="?selftest=room">self-test (room)</a></p>
+    <p>🔒 Peer-to-peer and encrypted in transit (WebRTC DTLS). Files travel <b>directly between devices</b> — they are never uploaded to any server; session transfers clear when you close the tab.</p>
   </footer>
 </main>
 </div>
@@ -322,20 +340,24 @@ body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.i
     </div>
   </div>
 </div>
-<noscript><p style="text-align:center">UniDrop needs JavaScript to run — it is all local code, no server involved.</p></noscript>
+<noscript><p class="noscr">UniDrop needs JavaScript to run — it is all local code, no server involved.</p></noscript>
 <script type="module">
 /* ============ UniDrop — single-file P2P sharing (WebRTC) ============ */
+if (window.top !== window.self) {
+  document.body.replaceChildren();
+  const warn = document.createElement('p');
+  warn.className = 'framewarn';
+  warn.textContent = 'UniDrop cannot run embedded inside an iframe for security reasons.';
+  document.body.appendChild(warn);
+  throw new Error('Blocked framing');
+}
 const $ = s => document.querySelector(s);
 const CHUNK = 64 * 1024, ACK_EVERY = 48, WINDOW = 128;
+const MAX_FILE_BYTES = 2 * 1024 ** 3;
 const ACCEPT_TIMEOUT_MS = 60000, ACK_TIMEOUT_MS = 30000;
 const APP_ID = 'io.unidrop.p2p.v1';
 const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:st.cloudflare.com:3478']}]};
-const TRYSTERO_URLS = [
-  'https://esm.run/trystero@0.27.0',
-  'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm',
-  'https://esm.sh/trystero@0.27.0',
-  'https://esm.run/trystero'
-];
+const TRYSTERO_URLS = ['./vendor/trystero/index.js'];
 
 const fmtBytes = n => {
   if (!Number.isFinite(n)) return '—';
@@ -343,8 +365,38 @@ const fmtBytes = n => {
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return (i ? n.toFixed(n < 10 && i < 3 ? 1 : 0) : n) + ' ' + u[i];
 };
-const uid = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'').slice(0,10) : Math.random().toString(36).slice(2,12));
+const randInt = max => {
+  const lim = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  let v;
+  do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= lim);
+  return v % max;
+};
+const uid = () => {
+  const b = new Uint8Array(10);
+  crypto.getRandomValues(b);
+  return buf2hex(b).slice(0, 12);
+};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cleanText = (v, maxLen = 64, fallback = '') => {
+  if (typeof v !== 'string') return fallback;
+  const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  return s ? s.slice(0, maxLen) : fallback;
+};
+const sanitizeFilename = raw => {
+  const s = cleanText(typeof raw === 'string' ? raw : 'file', 180, 'file')
+    .replace(/[/\\:\u0000]/g, '_')
+    .replace(/\.{2,}/g, '_')
+    .replace(/^[._\s]+/, '');
+  return s || 'file';
+};
+const isRiskyFilename = name => /\.(html?|xhtml|svg|xml|mht|mhtml|exe|msi|bat|cmd|ps1|vbs|vbe|js|mjs|cjs|jse|scr|pif|com|cpl|hta|apk|dmg|pkg|deb|rpm|appimage|jar|sh)$/i.test(name || '');
+const UNSAFE_MIMES = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|text\/javascript|application\/javascript|application\/x-msdownload|application\/x-sh)$/i;
+const safeBlobMime = (mime, name) => {
+  const m = cleanText(mime, 100, '').split(';')[0].trim().toLowerCase();
+  if (!m || UNSAFE_MIMES.test(m) || isRiskyFilename(name)) return 'application/octet-stream';
+  return m;
+};
 const buf2hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
 
 function toast(msg, kind = '') {
@@ -361,7 +413,7 @@ async function copyText(txt) {
   catch (e) {
     try {
       const ta = document.createElement('textarea');
-      ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0';
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
       const ok = document.execCommand('copy');
       ta.remove(); return ok;
@@ -388,20 +440,30 @@ function loadIdentity() {
     const s = JSON.parse(localStorage.getItem('unidrop-me') || 'null');
     if (s && s.id && s.name && s.emoji) return s;
   } catch (e) {}
-  const [emoji, animal] = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
-  const me = { id: uid() + uid(), name: ADJ[Math.floor(Math.random() * ADJ.length)] + ' ' + animal, emoji };
+  const [emoji, animal] = ANIMALS[randInt(ANIMALS.length)];
+  const me = { id: uid() + uid(), name: ADJ[randInt(ADJ.length)] + ' ' + animal, emoji };
   try { localStorage.setItem('unidrop-me', JSON.stringify(me)); } catch (e) {}
   return me;
 }
-const me = loadIdentity();
+let me = loadIdentity();
 const PLATFORM = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iOS'
   : /Android/i.test(navigator.userAgent) ? 'Android'
   : /Win/i.test(navigator.userAgent) ? 'Windows'
   : /Mac/i.test(navigator.userAgent) ? 'Mac'
   : /Linux/i.test(navigator.userAgent) ? 'Linux' : 'Web';
-$('#meEmoji').textContent = me.emoji;
-$('#meName').textContent = me.name;
-$('#mePlatform').textContent = PLATFORM + ' · this device';
+function renderMe() {
+  $('#meEmoji').textContent = me.emoji;
+  $('#meName').textContent = me.name;
+  $('#mePlatform').textContent = PLATFORM + ' · this device';
+}
+renderMe();
+$('#meReset').onclick = () => {
+  try { localStorage.removeItem('unidrop-me'); } catch (e) {}
+  me = loadIdentity();
+  renderMe();
+  for (const p of peers.values()) sendHello(p);
+  toast('Device identity rotated: ' + me.emoji + ' ' + me.name, 'success');
+};
 
 /* ---------- global state ---------- */
 const peers = new Map();          // key → Peer ('room:'+userId | 'man:'+id)
@@ -409,10 +471,216 @@ const received = [];              // completed incoming items (files & text)
 const outJobs = [];               // outgoing jobs (for UI + self-test)
 let roomHandle = null;            // {room, code, acts:{ctrlAct,textAct,fileAct}}
 let pendingManual = null;         // {pc, key} while awaiting an invite reply
+let roomLocked = false;
+const blockedPeers = new Set();   // room userIds disconnected/revoked this session
 const URL_PARAMS = new URLSearchParams(location.search);
-const IFRAME_ROLE = URL_PARAMS.get('if');
-const SELFTEST = !IFRAME_ROLE && URL_PARAMS.has('selftest') ? (URL_PARAMS.get('selftest') === 'room' ? 'room' : 'manual') : null;
-const AUTO_ACCEPT = !!IFRAME_ROLE;
+
+/* ---------- E2EE (PBKDF2 + AES-256-GCM), SAS & SHA-256 helpers ---------- */
+const utf8Enc = new TextEncoder(), utf8Dec = new TextDecoder();
+const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const e2eeKeyCache = new Map();
+async function getE2eeKey(pass, contextLabel) {
+  if (!pass || !crypto.subtle) return null;
+  const cacheKey = contextLabel + '\0' + pass;
+  if (e2eeKeyCache.has(cacheKey)) return e2eeKeyCache.get(cacheKey);
+  const raw = await crypto.subtle.importKey('raw', utf8Enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: utf8Enc.encode('UniDrop-E2EE-v1:' + contextLabel), iterations: 250000 },
+    raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+  );
+  e2eeKeyCache.set(cacheKey, key);
+  return key;
+}
+function e2eeContextOf(p) { return p.transport.kind === 'room' && roomHandle ? 'room:' + roomHandle.code : 'manual'; }
+async function e2eeEncryptBytes(key, plainU8, aadStr) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: utf8Enc.encode(aadStr) }, key, plainU8
+  ));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv, 0); out.set(ct, 12);
+  return out;
+}
+async function e2eeDecryptBytes(key, packedU8, aadStr) {
+  if (!(packedU8 instanceof Uint8Array) || packedU8.byteLength < 28) throw new Error('invalid encrypted payload');
+  const iv = packedU8.subarray(0, 12), ct = packedU8.subarray(12);
+  return new Uint8Array(await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData: utf8Enc.encode(aadStr) }, key, ct
+  ));
+}
+async function e2eeEncryptJson(key, obj, aadStr) {
+  return b64e(await e2eeEncryptBytes(key, utf8Enc.encode(JSON.stringify(obj)), aadStr));
+}
+async function e2eeDecryptJson(key, b64Str, aadStr) {
+  return JSON.parse(utf8Dec.decode(await e2eeDecryptBytes(key, b64d(b64Str), aadStr)));
+}
+function extractDtlsFp(sdp) {
+  const lines = String(sdp || '').split(/\r?\n/).filter(l => /^a=fingerprint:/i.test(l));
+  return lines.map(l => l.trim().toLowerCase()).sort().join(',');
+}
+async function computeSas(localSdp, remoteSdp) {
+  const a = extractDtlsFp(localSdp), b = extractDtlsFp(remoteSdp);
+  if (!a || !b || !crypto.subtle) return '';
+  const pair = [a, b].sort().join('|');
+  const dig = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8Enc.encode(pair)));
+  const n = ((dig[0] << 16) | (dig[1] << 8) | dig[2]) % 1000000;
+  const code = String(n).padStart(6, '0');
+  return `${ANIMALS[dig[3] % ANIMALS.length][0]}${ANIMALS[dig[4] % ANIMALS.length][0]} ${code.slice(0, 3)}-${code.slice(3)}`;
+}
+const SHA256_K = new Uint32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+]);
+function createSha256() {
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const buf = new Uint8Array(64), view = new DataView(buf.buffer), W = new Uint32Array(64);
+  let bufLen = 0, totalBytes = 0;
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const compress = () => {
+    for (let i = 0; i < 16; i++) W[i] = view.getUint32(i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+      const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + SHA256_K[i] + W[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+    H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+  };
+  return {
+    update(u8) {
+      totalBytes += u8.length;
+      let off = 0;
+      if (bufLen) {
+        const take = Math.min(64 - bufLen, u8.length);
+        buf.set(u8.subarray(0, take), bufLen); bufLen += take; off += take;
+        if (bufLen === 64) { compress(); bufLen = 0; }
+      }
+      while (off + 64 <= u8.length) { buf.set(u8.subarray(off, off + 64), 0); compress(); off += 64; }
+      if (off < u8.length) { buf.set(u8.subarray(off), 0); bufLen = u8.length - off; }
+    },
+    digestHex() {
+      const bitLen = BigInt(totalBytes) * 8n;
+      buf[bufLen++] = 0x80;
+      if (bufLen > 56) { buf.fill(0, bufLen, 64); compress(); bufLen = 0; }
+      buf.fill(0, bufLen, 56);
+      view.setUint32(56, Number(bitLen >> 32n));
+      view.setUint32(60, Number(bitLen & 0xffffffffn));
+      compress();
+      return [...H].map(x => x.toString(16).padStart(8, '0')).join('');
+    }
+  };
+}
+async function sha256Stream(blob) {
+  if (crypto.subtle && blob.size <= 32 * 1024 * 1024) {
+    return buf2hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+  }
+  const hasher = createSha256();
+  const SLICE = 1024 * 1024;
+  for (let off = 0; off < blob.size; off += SLICE) {
+    const ab = await blob.slice(off, Math.min(blob.size, off + SLICE)).arrayBuffer();
+    hasher.update(new Uint8Array(ab));
+  }
+  return hasher.digestHex();
+}
+
+const activeOpfsNames = new Set();
+async function cleanupStaleOpfs() {
+  try {
+    if (!navigator.storage || typeof navigator.storage.getDirectory !== 'function') return;
+    const root = await navigator.storage.getDirectory();
+    const tmp = await root.getDirectoryHandle('unidrop-tmp', { create: false }).catch(() => null);
+    if (!tmp) return;
+    for await (const name of tmp.keys()) {
+      if (!activeOpfsNames.has(name)) await tmp.removeEntry(name).catch(() => {});
+    }
+  } catch (e) {}
+}
+void cleanupStaleOpfs();
+
+function createIncomingSink(id, cleanName) {
+  const fname = 'inc-' + String(id || uid()).replace(/[^a-zA-Z0-9_-]/g, '') + '-' + uid();
+  activeOpfsNames.add(fname);
+  const FLUSH_BYTES = 2 * 1024 * 1024;
+  let dir = null, fh = null, writable = null, parts = [], buffered = 0, closed = false, opfs = false;
+  const initP = (async () => {
+    try {
+      if (navigator.storage && typeof navigator.storage.getDirectory === 'function') {
+        const root = await navigator.storage.getDirectory();
+        dir = await root.getDirectoryHandle('unidrop-tmp', { create: true });
+        fh = await dir.getFileHandle(fname, { create: true });
+        if (typeof fh.createWritable === 'function') {
+          writable = await fh.createWritable();
+          opfs = true;
+          return;
+        }
+      }
+    } catch (e) {
+      if (dir && fh) await dir.removeEntry(fname).catch(() => {});
+      dir = null; fh = null; writable = null; opfs = false;
+    }
+  })();
+  const cleanup = async () => {
+    activeOpfsNames.delete(fname);
+    if (dir) await dir.removeEntry(fname).catch(() => {});
+    dir = null; fh = null;
+  };
+  const flushOpfs = async () => {
+    if (!opfs || !writable || !parts.length) return;
+    const batch = parts.length === 1 ? parts[0] : new Blob(parts);
+    parts = [];
+    buffered = 0;
+    await writable.write(batch);
+  };
+  return {
+    async write(u8) {
+      await initP;
+      if (closed) return;
+      parts.push(u8);
+      buffered += u8.byteLength;
+      if (opfs && writable && buffered >= FLUSH_BYTES) await flushOpfs();
+    },
+    async finish(mime) {
+      await initP;
+      closed = true;
+      if (opfs && writable && fh) {
+        await flushOpfs();
+        await writable.close();
+        writable = null;
+        const fileObj = await fh.getFile();
+        return { blob: new File([fileObj], cleanName, { type: mime }), cleanup };
+      }
+      const b = new Blob(parts, { type: mime });
+      parts = [];
+      buffered = 0;
+      return { blob: b, cleanup };
+    },
+    async abort() {
+      await initP;
+      closed = true;
+      parts = [];
+      buffered = 0;
+      if (writable) { try { await writable.abort(); } catch (e) {} writable = null; }
+      await cleanup();
+    }
+  };
+}
 
 function setStatus(kind, text) {
   const bar = $('#statusBar');
@@ -422,14 +690,45 @@ function setStatus(kind, text) {
 function renderPeers() {
   const list = [...peers.values()];
   const chips = $('#peerChips');
-  chips.innerHTML = list.map(p => `<span>${p.emoji} ${esc(p.name)} · ${esc(p.platform || 'device')}</span>`).join('');
+  chips.replaceChildren();
+  for (const p of list) {
+    const sp = document.createElement('span');
+    sp.appendChild(document.createTextNode(`${p.emoji} ${p.name} · ${p.platform || 'device'}`));
+    const kb = document.createElement('button');
+    kb.type = 'button';
+    kb.className = 'kick';
+    kb.dataset.kick = p.key;
+    kb.title = 'Disconnect and block this device';
+    kb.textContent = '✕';
+    kb.onclick = () => kickPeer(p.key);
+    sp.appendChild(kb);
+    chips.appendChild(sp);
+  }
   const sel = $('#sendTo');
   const prev = sel.value;
-  sel.innerHTML = '<option value="all">All connected devices</option>' +
-    list.map(p => `<option value="${esc(p.key)}">${p.emoji} ${esc(p.name)} (${esc(p.platform || 'device')})</option>`).join('');
+  sel.replaceChildren();
+  const allOpt = document.createElement('option');
+  allOpt.value = 'all';
+  allOpt.textContent = 'All connected devices';
+  sel.appendChild(allOpt);
+  for (const p of list) {
+    const opt = document.createElement('option');
+    opt.value = p.key;
+    opt.textContent = `${p.emoji} ${p.name} (${p.platform || 'device'})`;
+    sel.appendChild(opt);
+  }
   if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
   if (list.length) setStatus('good', `${list.length} device${list.length > 1 ? 's' : ''} connected — ready to share`);
   else setStatus(roomHandle ? 'searching' : '', roomHandle ? `Looking for devices in room “${roomHandle.code}”…` : 'No devices connected yet — pair below');
+  const sasPeers = list.filter(p => p.sas);
+  const sasEl = $('#sasBadge');
+  if (sasPeers.length) {
+    sasEl.textContent = '🛡 Verify safety number matches peer: ' + sasPeers.map(p => `${p.name}: ${p.sas}`).join(' · ');
+    sasEl.hidden = false;
+  } else {
+    sasEl.textContent = '';
+    sasEl.hidden = true;
+  }
 }
 function resolveTargets() {
   const sel = $('#sendTo').value;
@@ -474,16 +773,22 @@ function wireChannel(key, pc, dc) {
     sendChunk: u => dc.send(u),
     close: () => { try { dc.close(); } catch (e) {} try { pc.close(); } catch (e) {} }
   };
-  dc.onopen = () => {
+  dc.onopen = async () => {
     if (pendingManual && pendingManual.key === key) pendingManual = null; // now connected — don't let resetManual close us
     p = peerReady(key, transport);
     sendHello(p);
+    try {
+      const sas = await computeSas(pc.localDescription?.sdp, pc.remoteDescription?.sdp);
+      if (sas && peers.has(key)) { p.sas = sas; renderPeers(); }
+    } catch (e) {}
   };
   dc.onmessage = e => {
     if (!p) return;
     const d = e.data;
-    if (typeof d === 'string') { try { onCtrl(p, JSON.parse(d)); } catch (err) {} }
-    else onChunk(p, d instanceof ArrayBuffer ? new Uint8Array(d) : d);
+    p.inChain = (p.inChain || Promise.resolve()).then(async () => {
+      if (typeof d === 'string') { try { await onCtrl(p, JSON.parse(d)); } catch (err) {} }
+      else await onChunk(p, d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array(d));
+    });
   };
   dc.onclose = () => { if (peers.has(key)) removePeer(key); };
   dc.onerror = () => {};
@@ -536,11 +841,14 @@ function loadTrystero() {
   trysteroMod.catch(() => { trysteroMod = null; });
   return trysteroMod;
 }
-const sanitizeRoom = s => String(s || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const sanitizeRoom = s => String(s || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
 
 async function joinRoomCode(raw) {
   const code = sanitizeRoom(raw);
   if (!code) throw new Error('Enter a room code first');
+  if (code.replace(/-/g, '').length < 12) throw new Error('Room code must be at least 12 characters (tap 🎲 for a secure code)');
+  const pass = $('#e2eePass').value;
+  if ($('#e2eeRequire').checked && !pass) throw new Error('Require E2EE is enabled — enter an E2EE passphrase first');
   setStatus('searching', 'Loading peer-to-peer module…');
   const mod = await loadTrystero();
   if (roomHandle) {
@@ -549,39 +857,88 @@ async function joinRoomCode(raw) {
     for (const k of [...peers.keys()]) if (k.startsWith('room:')) peers.delete(k);
     renderPeers();
   }
-  const roomCfg = Object.assign({ appId: APP_ID, maxReceiveBytes: 2 * 1024 ** 3 },
-    IFRAME_ROLE ? { identity: 'none' } : {}); // self-test iframes simulate separate devices
+  blockedPeers.clear();
+  roomLocked = false;
+  updateRoomLockUI();
+  const roomCfg = { appId: APP_ID, maxReceiveBytes: MAX_FILE_BYTES };
+  if (pass) roomCfg.password = pass;
   const room = mod.joinRoom(roomCfg, code);
   roomHandle = { room, code };
+  $('#roomLock').hidden = false;
   room.onError(err => { console.warn('[room]', err && err.code, err && err.message); toast('Room: ' + (err && err.message || 'error'), 'warn'); });
 
   const acts = {};
   acts.ctrlAct = room.makeAction('ud-ctrl');
   acts.ctrlAct.onMessage((data, ctx) => {
+    if (blockedPeers.has(ctx.userId)) return;
     let p = peers.get('room:' + ctx.userId);
-    if (!p && data && data.t === 'hello') p = roomUserUp(ctx.userId); // hello raced ahead of the join event
+    if (!p && data && data.t === 'hello' && !roomLocked) p = roomUserUp(ctx.userId);
     if (p) onCtrl(p, data);
   });
   acts.textAct = room.makeAction('ud-text');
-  acts.textAct.onMessage((data, ctx) => { const p = peers.get('room:' + ctx.userId); if (p && typeof data === 'string') onIncomingText(p, data); });
+  acts.textAct.onMessage(async (data, ctx) => {
+    if (blockedPeers.has(ctx.userId)) return;
+    const p = peers.get('room:' + ctx.userId);
+    if (p && typeof data === 'string') await onIncomingText(p, data);
+  });
   acts.fileAct = room.makeAction('ud-file');
   acts.fileAct.onReceive(async ({ byteLength, metadata, userId, signal }) => {
+    if (blockedPeers.has(userId)) return false;
     const p = peers.get('room:' + userId);
     if (!p || !metadata) return false;
     if (p.incoming) return false; // one at a time per device
-    return await requestAccept(p, { id: metadata.id, kind: 'file', name: metadata.name || 'file', size: byteLength, mime: metadata.type || '' }, signal);
+    let metaView = { id: metadata.id, kind: 'file', name: sanitizeFilename(metadata.name), size: byteLength, mime: '' };
+    metaView.mime = safeBlobMime(metadata.type || '', metaView.name);
+    if ($('#e2eeRequire').checked && !metadata.e2ee) {
+      toast('🔒 Declined unencrypted file from ' + p.name + ' (Require E2EE is enabled)', 'warn');
+      return false;
+    }
+    if (metadata.e2ee) {
+      const key = await getE2eeKey($('#e2eePass').value, e2eeContextOf(p));
+      if (!key) { toast('🔒 Encrypted file from ' + p.name + ' declined — enter matching E2EE passphrase', 'warn'); return false; }
+      try {
+        const dec = await e2eeDecryptJson(key, metadata.e2ee, 'filemeta:' + metadata.id);
+        const decName = sanitizeFilename(dec.name);
+        metaView = Object.assign(metaView, { name: decName, size: dec.size, mime: safeBlobMime(dec.mime || '', decName), sha256: dec.sha256 || null, e2ee: true });
+      } catch (e) { toast('🔒 Wrong E2EE passphrase for file from ' + p.name, 'error'); return false; }
+    }
+    if (!Number.isSafeInteger(metaView.size) || metaView.size < 0 || metaView.size > MAX_FILE_BYTES) {
+      toast('⚠️ Rejected oversized/invalid file metadata from ' + p.name, 'warn');
+      return false;
+    }
+    return await requestAccept(p, metaView, signal);
   });
   acts.fileAct.onReceiveProgress((pct, ctx) => {
+    if (blockedPeers.has(ctx.userId)) return;
     const p = peers.get('room:' + ctx.userId);
     if (p && p.incoming) setRowProgress(p.incoming.row, pct);
   });
-  acts.fileAct.onMessage((bytes, ctx) => {
+  acts.fileAct.onMessage(async (bytes, ctx) => {
+    if (blockedPeers.has(ctx.userId)) return;
     const p = peers.get('room:' + ctx.userId);
     if (!p || !ctx.metadata) return;
     const inc = p.incoming;
     if (!inc || inc.id !== ctx.metadata.id) return; // canceled or foreign
     p.incoming = null;
-    completeIncoming(p, { id: ctx.metadata.id, name: ctx.metadata.name || 'file', mime: ctx.metadata.type || '', size: bytes.byteLength }, new Blob([bytes], { type: ctx.metadata.type || 'application/octet-stream' }), inc.row);
+    let plainBytes = bytes;
+    if (inc.meta.e2ee) {
+      try {
+        const key = await getE2eeKey($('#e2eePass').value, e2eeContextOf(p));
+        if (!key) throw new Error('missing passphrase');
+        plainBytes = await e2eeDecryptBytes(key, new Uint8Array(bytes), 'file:' + inc.id);
+      } catch (e) {
+        inc.row.setState('Failed — decryption error (check passphrase)', true);
+        toast('🔒 Decryption failed for file from ' + p.name, 'error');
+        return;
+      }
+    }
+    if (plainBytes.byteLength !== inc.meta.size) {
+      inc.row.setState('Failed — size mismatch', true);
+      return;
+    }
+    const cleanMime = safeBlobMime(inc.meta.mime, inc.meta.name);
+    completeIncoming(p, { id: inc.meta.id, name: inc.meta.name, mime: cleanMime, size: plainBytes.byteLength, sha256: inc.meta.sha256 || null },
+      new Blob([plainBytes], { type: cleanMime }), inc.row);
   });
   roomHandle.acts = acts;
 
@@ -591,15 +948,26 @@ async function joinRoomCode(raw) {
   return code;
 }
 function roomUserUp(userId) {
+  if (blockedPeers.has(userId) || roomLocked) return null;
   const key = 'room:' + userId;
   const transport = {
     kind: 'room',
-    send: o => roomHandle.acts.ctrlAct.send(o).catch(() => {}),
+    send: o => roomHandle.acts.ctrlAct.send(o, { target: userId }).catch(() => {}),
     sendText: s => roomHandle.acts.textAct.send(s, { target: userId }),
     close: () => {}
   };
   const p = peerReady(key, transport);
   sendHello(p);
+  return p;
+}
+function kickPeer(key) {
+  if (key.startsWith('room:')) blockedPeers.add(key.slice(5));
+  removePeer(key);
+}
+function updateRoomLockUI() {
+  const b = $('#roomLock');
+  if (!b) return;
+  b.textContent = roomLocked ? '🔒 Locked' : '🔓 Lock room';
 }
 /* ============================================================
    Peer lifecycle, control protocol & transfer engine
@@ -608,7 +976,7 @@ function peerReady(key, transport) {
   let p = peers.get(key);
   if (!p) {
     p = { key, transport, name: 'Device', emoji: '🔌', platform: '', waiters: new Map(), acked: new Map(),
-          queue: [], pumping: false, incoming: null, sendAbortId: null };
+          queue: [], pumping: false, incoming: null, abortedIds: new Set() };
     peers.set(key, p);
     toast('✅ Device connected — say hi by sending something!', 'success');
   }
@@ -634,7 +1002,11 @@ function removePeer(key) {
   const p = peers.get(key);
   if (!p) return;
   try { p.transport.close(); } catch (e) {}
-  if (p.incoming) { p.incoming.row.setState('Failed — device left', true); p.incoming = null; }
+  if (p.incoming) {
+    p.incoming.row.setState('Failed — device left', true);
+    if (p.incoming.sink) void p.incoming.sink.abort();
+    p.incoming = null;
+  }
   fireAllWaiters(p);
   p.queue.forEach(j => markOutDone(j, 'Failed — device left', true));
   p.queue.length = 0;
@@ -643,35 +1015,46 @@ function removePeer(key) {
   toast('👋 ' + p.name + ' disconnected', 'warn');
 }
 
-function onCtrl(p, m) {
-  if (!m || typeof m !== 'object') return;
+const MANUAL_ONLY_CTRL = new Set(['meta', 'accept', 'decline', 'ack', 'done', 'recv-done']);
+async function onCtrl(p, m) {
+  if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  if (MANUAL_ONLY_CTRL.has(m.t) && p.transport.kind !== 'manual') return;
   switch (m.t) {
     case 'hello':
-      p.name = m.name || p.name; p.emoji = m.emoji || p.emoji; p.platform = m.platform || '';
+      p.name = cleanText(m.name, 48, p.name);
+      p.emoji = cleanText(m.emoji, 8, p.emoji);
+      p.platform = cleanText(m.platform, 24, '');
       renderPeers();
       break;
-    case 'meta': onMetaManual(p, m); break;
+    case 'meta': await onMetaManual(p, m); break;
     case 'accept': fire(p, 'acc:' + m.id, 'accept'); break;
     case 'decline': fire(p, 'acc:' + m.id, 'decline'); break;
     case 'ack': p.acked.set(m.id, m.n || 0); fire(p, 'ack:' + m.id); break;
-    case 'done': onSenderDone(p, m.id); break;
+    case 'done': await onSenderDone(p, m); break;
     case 'recv-done': fire(p, 'rdone:' + m.id); break;
     case 'cancel': onPeerCancel(p, m.id); break;
   }
 }
-function onSenderDone(p, id) {
+async function onSenderDone(p, m) {
+  const id = m.id;
   const inc = p.incoming;
   if (inc && inc.id === id) {
-    if (inc.got >= (inc.meta.size || 0)) finalizeIncomingManual(p);
-    else { inc.row.setState('Failed — incomplete transfer', true); p.incoming = null; }
+    if (m.sha256 && !inc.meta.sha256) inc.meta.sha256 = m.sha256;
+    if (inc.got === inc.meta.size) await finalizeIncomingManual(p);
+    else {
+      inc.row.setState('Failed — incomplete transfer', true);
+      if (inc.sink) await inc.sink.abort();
+      p.incoming = null;
+    }
   }
   safeCtrl(p, { t: 'recv-done', id }); // tell the sender we're finished on our side
 }
 function onPeerCancel(p, id) {
-  if (p.sendAbortId === id) return; // our own cancel echoed back
+  if (p.abortedIds.has(id)) return; // our own cancel echoed back
   const inc = p.incoming;
   if (inc && inc.id === id) {
     inc.row.setState('Canceled by sender', true);
+    if (inc.sink) void inc.sink.abort();
     p.incoming = null;
   }
   fire(p, 'acc:' + id, 'decline');
@@ -692,32 +1075,110 @@ function requestAccept(p, meta, abortSignal) {
     };
     const show = () => {
       $('#promptTitle').textContent = 'Incoming ' + (meta.kind === 'text' ? 'message' : 'file');
-      $('#promptBody').innerHTML = meta.kind === 'text'
-        ? `<b>${esc(p.emoji)} ${esc(p.name)}</b> wants to send you a text message.`
-        : `<b>${esc(p.emoji)} ${esc(p.name)}</b> wants to send:<br><b>${esc(meta.name)}</b> (${fmtBytes(meta.size)})`;
+      const body = $('#promptBody');
+      body.replaceChildren();
+      const who = document.createElement('b');
+      who.textContent = `${p.emoji} ${p.name}`;
+      body.appendChild(who);
+      if (meta.kind === 'text') {
+        body.appendChild(document.createTextNode(' wants to send you a text message.'));
+      } else {
+        const safeName = sanitizeFilename(meta.name);
+        body.appendChild(document.createTextNode(' wants to send:'));
+        body.appendChild(document.createElement('br'));
+        const fn = document.createElement('b');
+        fn.textContent = safeName;
+        body.appendChild(fn);
+        body.appendChild(document.createTextNode(` (${fmtBytes(meta.size)})`));
+        if (isRiskyFilename(safeName)) {
+          body.appendChild(document.createElement('br'));
+          const w = document.createElement('small');
+          w.style.color = 'var(--warn)';
+          w.textContent = '⚠️ Warning: active/executable file type — open only if you trust the sender.';
+          body.appendChild(w);
+        }
+      }
       $('#promptWrap').hidden = false;
       const timer0 = setTimeout(() => finish(false), ACCEPT_TIMEOUT_MS);
       timer = timer0;
     };
     let timer = null;
     $('#promptAccept').onclick = () => {
-      if (meta.kind === 'file') { p.incoming = { id: meta.id, meta, parts: [], got: 0, chunks: 0, row: addIncomingRow(p, meta) }; }
+      if (meta.kind === 'file') {
+        const cleanName = sanitizeFilename(meta.name);
+        p.incoming = { id: meta.id, meta, sink: createIncomingSink(meta.id, cleanName), got: 0, chunks: 0, row: addIncomingRow(p, meta) };
+      }
       finish(true);
     };
     $('#promptDecline').onclick = () => finish(false);
     if (abortSignal) abortSignal.addEventListener('abort', onAbort);
-    if (AUTO_ACCEPT) {
-      if (meta.kind === 'file') p.incoming = { id: meta.id, meta, parts: [], got: 0, chunks: 0, row: addIncomingRow(p, meta) };
-      finish(true);
-    } else show();
+    show();
   });
 }
-function onMetaManual(p, m) {
-  if (m.kind === 'text') { onIncomingText(p, m.text || ''); return; }
+async function onMetaManual(p, m) {
+  if (m.kind === 'text') {
+    if (m.e2ee) {
+      await onIncomingText(p, JSON.stringify({ e2ee: 1, id: m.id, data: m.e2ee }));
+    } else {
+      await onIncomingText(p, m.text || '');
+    }
+    return;
+  }
   if (p.incoming) { safeCtrl(p, { t: 'decline', id: m.id }); toast(p.name + ' tried to send a file while one is in flight — declined', 'warn'); return; }
-  requestAccept(p, m).then(ok => safeCtrl(p, { t: ok ? 'accept' : 'decline', id: m.id }));
+  if ($('#e2eeRequire').checked && !(m.e2ee && m.e2eeMeta)) {
+    safeCtrl(p, { t: 'decline', id: m.id });
+    toast('🔒 Declined unencrypted file from ' + p.name + ' (Require E2EE is enabled)', 'warn');
+    return;
+  }
+  let meta = {
+    id: m.id,
+    kind: 'file',
+    name: sanitizeFilename(m.name),
+    size: m.size,
+    mime: '',
+    sha256: typeof m.sha256 === 'string' ? m.sha256 : null
+  };
+  meta.mime = safeBlobMime(m.mime || '', meta.name);
+  if (m.e2ee && m.e2eeMeta) {
+    const key = await getE2eeKey($('#e2eePass').value, e2eeContextOf(p));
+    if (!key) { safeCtrl(p, { t: 'decline', id: m.id }); toast('🔒 Encrypted file declined — enter matching E2EE passphrase', 'warn'); return; }
+    try {
+      const dec = await e2eeDecryptJson(key, m.e2eeMeta, 'filemeta:' + m.id);
+      const decName = sanitizeFilename(dec.name);
+      meta = { id: m.id, kind: 'file', name: decName, size: dec.size, mime: safeBlobMime(dec.mime || '', decName), sha256: dec.sha256 || null, e2ee: true };
+    } catch (e) {
+      safeCtrl(p, { t: 'decline', id: m.id });
+      toast('🔒 Encrypted file declined — wrong E2EE passphrase', 'error');
+      return;
+    }
+  }
+  if (!Number.isSafeInteger(meta.size) || meta.size < 0 || meta.size > MAX_FILE_BYTES) {
+    safeCtrl(p, { t: 'decline', id: m.id });
+    toast('⚠️ Rejected oversized/invalid file from ' + p.name + ' (max ' + fmtBytes(MAX_FILE_BYTES) + ')', 'warn');
+    return;
+  }
+  requestAccept(p, meta).then(ok => safeCtrl(p, { t: ok ? 'accept' : 'decline', id: m.id }));
 }
-function onIncomingText(p, text) {
+async function onIncomingText(p, rawText) {
+  if (!rawText) return;
+  const isEnc = typeof rawText === 'string' && rawText.startsWith('{"e2ee":1,');
+  if ($('#e2eeRequire').checked && !isEnc) {
+    toast('🔒 Blocked unencrypted message from ' + p.name + ' (Require E2EE is enabled)', 'warn');
+    return;
+  }
+  let text = rawText;
+  if (isEnc) {
+    try {
+      const env = JSON.parse(rawText);
+      const key = await getE2eeKey($('#e2eePass').value, e2eeContextOf(p));
+      if (!key) { toast('🔒 Encrypted message from ' + p.name + ' — enter matching E2EE passphrase', 'warn'); return; }
+      const dec = await e2eeDecryptJson(key, env.data, 'text:' + env.id);
+      text = dec.text || '';
+    } catch (e) {
+      toast('🔒 Cannot decrypt message from ' + p.name + ' — wrong E2EE passphrase', 'error');
+      return;
+    }
+  }
   if (!text) return;
   received.push({ kind: 'text', text, from: p.name, when: new Date() });
   addTextRow(p, text);
@@ -728,12 +1189,29 @@ function onIncomingText(p, text) {
 function rowShell(list, icon, name, sub, stateText) {
   const li = document.createElement('li');
   li.className = 'trow';
-  li.innerHTML = `<span class="ticon">${icon}</span><div class="tmain"><div class="tname">${name} <small>${sub}</small></div>
-    <div class="tstate">${stateText}</div><div class="bar"><i></i></div><div class="acts"></div></div>`;
+  const ic = document.createElement('span');
+  ic.className = 'ticon';
+  ic.textContent = icon;
+  const main = document.createElement('div');
+  main.className = 'tmain';
+  const tname = document.createElement('div');
+  tname.className = 'tname';
+  tname.appendChild(document.createTextNode(name + ' '));
+  const small = document.createElement('small');
+  small.textContent = sub;
+  tname.appendChild(small);
+  const state = document.createElement('div');
+  state.className = 'tstate';
+  state.textContent = stateText;
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  const fill = document.createElement('i');
+  bar.appendChild(fill);
+  const acts = document.createElement('div');
+  acts.className = 'acts';
+  main.append(tname, state, bar, acts);
+  li.append(ic, main);
   list.prepend(li);
-  const state = li.querySelector('.tstate');
-  const fill = li.querySelector('.bar i');
-  const acts = li.querySelector('.acts');
   return {
     li, acts,
     setState: (txt, bad) => { state.textContent = txt; li.classList.toggle('bad', !!bad); li.classList.toggle('ok', !bad && /^✓/.test(txt)); },
@@ -742,12 +1220,12 @@ function rowShell(list, icon, name, sub, stateText) {
 }
 function setRowProgress(row, pct) { row.setProgress(pct); row.li.querySelector('.tstate').textContent = 'receiving… ' + Math.round(pct * 100) + '%'; }
 function addIncomingRow(p, meta) {
-  const row = rowShell($('#inList'), iconFor(meta.name, meta.mime), esc(meta.name), 'from ' + p.emoji + ' ' + esc(p.name), 'waiting…');
+  const row = rowShell($('#inList'), iconFor(meta.name, meta.mime), String(meta.name || 'file'), 'from ' + p.emoji + ' ' + p.name, 'waiting…');
   checkEmpty();
   return row;
 }
 function addTextRow(p, text) {
-  const row = rowShell($('#inList'), '💬', esc(text.slice(0, 60)) + (text.length > 60 ? '…' : ''), 'from ' + p.emoji + ' ' + esc(p.name), '✓ received');
+  const row = rowShell($('#inList'), '💬', text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'from ' + p.emoji + ' ' + p.name, '✓ received');
   const pre = document.createElement('div');
   pre.className = 'tpreview';
   pre.textContent = text;
@@ -762,8 +1240,8 @@ function addTextRow(p, text) {
 function addOutRow(job, p) {
   const isText = job.kind === 'text';
   const row = rowShell($('#outList'), isText ? '💬' : iconFor(job.file.name, job.file.type),
-    isText ? esc(job.text.slice(0, 60)) + (job.text.length > 60 ? '…' : '') : esc(job.file.name),
-    '→ ' + p.emoji + ' ' + esc(p.name), isText ? 'sending…' : fmtBytes(job.file.size) + ' · sending…');
+    isText ? job.text.slice(0, 60) + (job.text.length > 60 ? '…' : '') : job.file.name,
+    '→ ' + p.emoji + ' ' + p.name, isText ? 'sending…' : fmtBytes(job.file.size) + ' · sending…');
   job.row = row;
   const xbtn = document.createElement('button');
   xbtn.className = 'ghost sm xbtn';
@@ -775,10 +1253,11 @@ function addOutRow(job, p) {
   return row;
 }
 function cancelJob(job) {
+  job.canceled = true;
   if (job.ac) job.ac.abort();
   const p = peers.get(job.peerKey);
   if (p) {
-    p.sendAbortId = job.id;
+    p.abortedIds.add(job.id);
     safeCtrl(p, { t: 'cancel', id: job.id });
     fire(p, 'acc:' + job.id, 'decline');
     fire(p, 'ack:' + job.id);
@@ -796,12 +1275,18 @@ function markOutDone(job, text, bad) {
 }
 
 /* ---------- incoming completion ---------- */
-async function completeIncoming(p, meta, blob, row) {
+async function completeIncoming(p, meta, blob, row, cleanupFn = null) {
   let hash = null;
   try {
-    if (crypto.subtle && blob.size <= 128 * 1024 * 1024) hash = buf2hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+    hash = await sha256Stream(blob);
   } catch (e) {}
-  const item = { kind: 'file', id: meta.id, name: meta.name, size: blob.size, mime: meta.mime, blob, url: URL.createObjectURL(blob), hash, from: p.name, when: new Date() };
+  if (meta.sha256 && hash !== meta.sha256) {
+    if (cleanupFn) await cleanupFn();
+    if (row) row.setState('Failed — integrity check mismatch (SHA-256)', true);
+    toast('⚠️ Integrity verification failed for “' + meta.name + '”', 'error');
+    return null;
+  }
+  const item = { kind: 'file', id: meta.id, name: meta.name, size: blob.size, mime: meta.mime, blob, url: URL.createObjectURL(blob), hash, cleanup: cleanupFn, from: p.name, when: new Date() };
   received.push(item);
   incomingDone(row, item);
   toast('🎉 Received “' + meta.name + '” (' + fmtBytes(blob.size) + ') from ' + p.name, 'success');
@@ -820,25 +1305,56 @@ function incomingDone(row, item) {
   if (navigator.canShare && navigator.canShare({ files: [new File([item.blob.slice(0, 10)], item.name, { type: item.mime })] })) {
     mk('↗ Share', () => navigator.share({ files: [new File([item.blob], item.name, { type: item.mime })] }).catch(() => {}));
   }
+  mk('✕ Dismiss', () => {
+    try { URL.revokeObjectURL(item.url); } catch (e) {}
+    if (item.cleanup) void item.cleanup();
+    const idx = received.indexOf(item);
+    if (idx >= 0) received.splice(idx, 1);
+    row.li.remove();
+    checkEmpty();
+  });
   checkEmpty();
 }
-function finalizeIncomingManual(p) {
+async function finalizeIncomingManual(p) {
   const inc = p.incoming;
   if (!inc) return;
   p.incoming = null;
   safeCtrl(p, { t: 'ack', id: inc.meta.id, n: inc.chunks });
-  completeIncoming(p, inc.meta, new Blob(inc.parts, { type: inc.meta.mime || 'application/octet-stream' }), inc.row);
+  const cleanMime = safeBlobMime(inc.meta.mime, inc.meta.name);
+  const { blob, cleanup } = await inc.sink.finish(cleanMime);
+  await completeIncoming(p, inc.meta, blob, inc.row, cleanup);
 }
-function onChunk(p, u8) {
+async function onChunk(p, u8) {
   const inc = p.incoming;
   if (!inc) return;
-  inc.parts.push(u8);
-  inc.got += u8.byteLength;
+  let plainU8 = u8;
+  if (inc.meta.e2ee) {
+    try {
+      const key = await getE2eeKey($('#e2eePass').value, e2eeContextOf(p));
+      if (!key) throw new Error('missing key');
+      plainU8 = await e2eeDecryptBytes(key, u8, 'chunk:' + inc.id + ':' + inc.chunks);
+    } catch (e) {
+      p.incoming = null;
+      await inc.sink.abort();
+      inc.row.setState('Failed — decryption error (check passphrase)', true);
+      safeCtrl(p, { t: 'cancel', id: inc.id });
+      return;
+    }
+  }
+  if (inc.got + plainU8.byteLength > inc.meta.size) {
+    p.incoming = null;
+    await inc.sink.abort();
+    inc.row.setState('Failed — size mismatch (excess bytes)', true);
+    safeCtrl(p, { t: 'cancel', id: inc.id });
+    return;
+  }
+  await inc.sink.write(plainU8);
+  inc.got += plainU8.byteLength;
   inc.chunks++;
   if (inc.chunks % ACK_EVERY === 0) safeCtrl(p, { t: 'ack', id: inc.meta.id, n: inc.chunks });
-  if (inc.got >= (inc.meta.size || 0)) {
+  if (inc.got === inc.meta.size) {
     setRowProgress(inc.row, 1);
-    finalizeIncomingManual(p);
+    await finalizeIncomingManual(p);
   }
 }
 
@@ -856,48 +1372,82 @@ async function pump(p) {
   p.pumping = true;
   while (p.queue.length) {
     const job = p.queue[0];
+    if (job.canceled || p.abortedIds.has(job.id)) {
+      markOutDone(job, 'Canceled', true);
+      p.queue.shift();
+      continue;
+    }
     try { await runJob(p, job); }
-    catch (err) { markOutDone(job, 'Failed — ' + String(err && err.message || err), true); }
+    catch (err) { markOutDone(job, (job.canceled || p.abortedIds.has(job.id)) ? 'Canceled' : 'Failed — ' + String(err && err.message || err), true); }
     p.queue.shift();
   }
   p.pumping = false;
 }
 async function runJob(p, job) {
   job.status = 'active';
+  if (job.canceled || p.abortedIds.has(job.id)) throw new Error('canceled');
+  const pass = $('#e2eePass').value;
+  if ($('#e2eeRequire').checked && !pass) throw new Error('Require E2EE is enabled — enter an E2EE passphrase');
+  const e2eeKey = await getE2eeKey(pass, e2eeContextOf(p));
+  if (pass && !e2eeKey) throw new Error('E2EE passphrase requires HTTPS or localhost (WebCrypto unavailable)');
   if (job.kind === 'text') {
-    if (p.transport.kind === 'room') await roomHandle.acts.textAct.send(job.text, { target: p.key.slice(5) });
-    else safeCtrl(p, { t: 'meta', id: job.id, kind: 'text', text: job.text });
+    if (e2eeKey) {
+      const enc = await e2eeEncryptJson(e2eeKey, { text: job.text }, 'text:' + job.id);
+      if (p.transport.kind === 'room') await roomHandle.acts.textAct.send(JSON.stringify({ e2ee: 1, id: job.id, data: enc }), { target: p.key.slice(5) });
+      else safeCtrl(p, { t: 'meta', id: job.id, kind: 'text', e2ee: enc });
+    } else {
+      if (p.transport.kind === 'room') await roomHandle.acts.textAct.send(job.text, { target: p.key.slice(5) });
+      else safeCtrl(p, { t: 'meta', id: job.id, kind: 'text', text: job.text });
+    }
     markOutDone(job, '✓ Sent');
     return;
   }
-  if (p.transport.kind === 'room') return sendFileRoom(p, job);
+  if (p.transport.kind === 'room') return sendFileRoom(p, job, e2eeKey);
   // ---- manual raw data channel protocol ----
-  safeCtrl(p, { t: 'meta', id: job.id, kind: 'file', name: job.file.name, size: job.file.size, mime: job.file.type });
+  const file = job.file;
+  const fileHash = await sha256Stream(file).catch(() => null);
+  if (e2eeKey) {
+    const e2eeMeta = await e2eeEncryptJson(e2eeKey, { name: file.name, size: file.size, mime: file.type, sha256: fileHash }, 'filemeta:' + job.id);
+    safeCtrl(p, { t: 'meta', id: job.id, kind: 'file', e2ee: true, e2eeMeta });
+  } else {
+    safeCtrl(p, { t: 'meta', id: job.id, kind: 'file', name: file.name, size: file.size, mime: file.type, sha256: fileHash });
+  }
   const verdict = await waitOnce(p, 'acc:' + job.id, ACCEPT_TIMEOUT_MS).catch(() => 'decline');
-  if (p.sendAbortId === job.id) throw new Error('canceled');
+  if (job.canceled || p.abortedIds.has(job.id)) throw new Error('canceled');
   if (verdict !== 'accept') { markOutDone(job, verdict === 'decline' ? 'Declined by receiver' : 'No response — declined'); return; }
-  const file = job.file, total = Math.max(1, Math.ceil(file.size / CHUNK));
+  const total = Math.max(1, Math.ceil(file.size / CHUNK));
   let sent = 0;
   while (sent < total) {
     while (sent - (p.acked.get(job.id) || 0) >= WINDOW) await waitOnce(p, 'ack:' + job.id, ACK_TIMEOUT_MS);
-    if (p.sendAbortId === job.id) throw new Error('canceled');
+    if (job.canceled || p.abortedIds.has(job.id)) throw new Error('canceled');
     const buf = await file.slice(sent * CHUNK, (sent + 1) * CHUNK).arrayBuffer();
-    p.transport.sendChunk(new Uint8Array(buf));
+    const u8 = new Uint8Array(buf);
+    const wireU8 = e2eeKey ? await e2eeEncryptBytes(e2eeKey, u8, 'chunk:' + job.id + ':' + sent) : u8;
+    p.transport.sendChunk(wireU8);
     sent++;
     job.row.setProgress(sent / total);
     job.row.li.querySelector('.tstate').textContent = fmtBytes(file.size) + ' · ' + Math.round(sent / total * 100) + '%';
   }
-  safeCtrl(p, { t: 'done', id: job.id });
+  safeCtrl(p, { t: 'done', id: job.id, sha256: e2eeKey ? null : fileHash });
   await waitOnce(p, 'rdone:' + job.id, 120000);
+  if (job.canceled || p.abortedIds.has(job.id)) throw new Error('canceled');
   markOutDone(job, '✓ Sent');
 }
-async function sendFileRoom(p, job) {
+async function sendFileRoom(p, job, e2eeKey) {
   const file = job.file;
   job.ac = job.ac || new AbortController();
   try {
-    await roomHandle.acts.fileAct.send(file, {
+    let payload = file, metadata = { id: job.id, name: file.name, type: file.type || 'application/octet-stream' };
+    if (e2eeKey) {
+      if (file.size > 128 * 1024 * 1024) throw new Error('Room-mode E2EE supports files up to 128 MB — use Invite mode for larger E2EE streams');
+      const fileHash = await sha256Stream(file).catch(() => null);
+      const e2ee = await e2eeEncryptJson(e2eeKey, { name: file.name, size: file.size, mime: file.type || 'application/octet-stream', sha256: fileHash }, 'filemeta:' + job.id);
+      payload = await e2eeEncryptBytes(e2eeKey, new Uint8Array(await file.arrayBuffer()), 'file:' + job.id);
+      metadata = { id: job.id, name: 'encrypted.unidrop', type: 'application/octet-stream', e2ee };
+    }
+    await roomHandle.acts.fileAct.send(payload, {
       target: p.key.slice(5),
-      metadata: { id: job.id, name: file.name, type: file.type || 'application/octet-stream' },
+      metadata,
       onProgress: pct => { job.row.setProgress(pct); job.row.li.querySelector('.tstate').textContent = fmtBytes(file.size) + ' · ' + Math.round(pct * 100) + '%'; },
       signal: job.ac.signal
     });
@@ -920,30 +1470,169 @@ function switchTab(room) {
   $('#panelInvite').hidden = room;
 }
 $('#tabRoom').onclick = () => switchTab(true);
+$('#e2eePass').addEventListener('input', () => {
+  if ($('#e2eePass').value && !$('#e2eeRequire').dataset.manual) $('#e2eeRequire').checked = true;
+});
+$('#e2eeRequire').addEventListener('change', () => { $('#e2eeRequire').dataset.manual = '1'; });
 $('#tabInvite').onclick = () => switchTab(false);
 
-function randCode() {
-  const a = ADJ[Math.floor(Math.random() * ADJ.length)];
-  const [, n] = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
-  return (a + '-' + n + '-' + (10 + Math.floor(Math.random() * 90))).toLowerCase();
+/* ---------- local ISO-18004 QR SVG generator (Byte mode, ECC-L, V1-10) ---------- */
+const GF_EXP = new Uint8Array(512), GF_LOG = new Uint8Array(256);
+{
+  let x = 1;
+  for (let i = 0; i < 255; i++) { GF_EXP[i] = x; GF_LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+  for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
 }
-$('#roomDice').onclick = () => { $('#roomCode').value = randCode(); };
+const gfMul = (a, b) => (a && b) ? GF_EXP[GF_LOG[a] + GF_LOG[b]] : 0;
+function rsRemainder(data, ecLen) {
+  let g = [1];
+  for (let i = 0; i < ecLen; i++) {
+    const next = new Array(g.length + 1).fill(0);
+    for (let j = 0; j < g.length; j++) { next[j] ^= g[j]; next[j + 1] ^= gfMul(g[j], GF_EXP[i]); }
+    g = next;
+  }
+  const res = new Uint8Array(ecLen);
+  for (const b of data) {
+    const f = b ^ res[0]; res.copyWithin(0, 1); res[ecLen - 1] = 0;
+    for (let j = 0; j < ecLen; j++) res[j] ^= gfMul(g[j + 1], f);
+  }
+  return res;
+}
+const QR_VER_L = [null, [1,19,7,1,19,0,0,[]], [2,34,10,1,34,0,0,[6,18]], [3,55,15,1,55,0,0,[6,22]],
+  [4,80,20,1,80,0,0,[6,26]], [5,108,26,1,108,0,0,[6,30]], [6,136,18,2,68,0,0,[6,34]],
+  [7,156,20,2,78,0,0,[6,22,38]], [8,194,24,2,97,0,0,[6,24,42]], [9,232,30,2,116,0,0,[6,26,46]],
+  [10,274,18,2,68,2,69,[6,28,50]]];
+function makeQrDataUrl(text) {
+  const utf8 = new TextEncoder().encode(text);
+  const spec = QR_VER_L.slice(1).find(s => utf8.length <= s[1] - (s[0] <= 9 ? 2 : 3));
+  if (!spec) return '';
+  const [ver, totalData, ecLen, b1c, b1d, b2c, b2d, aligns] = spec;
+  const bits = [], pushB = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+  pushB(0b0100, 4); pushB(utf8.length, ver <= 9 ? 8 : 16);
+  for (const b of utf8) pushB(b, 8);
+  pushB(0, Math.min(4, totalData * 8 - bits.length));
+  while (bits.length % 8) bits.push(0);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j]; data.push(v);
+  }
+  for (let pad = 0; data.length < totalData; pad++) data.push(pad % 2 === 0 ? 0xec : 0x11);
+  const blocks = [], ecs = []; let off = 0;
+  for (let i = 0; i < b1c + b2c; i++) {
+    const len = i < b1c ? b1d : b2d, blk = data.slice(off, off + len); off += len;
+    blocks.push(blk); ecs.push(rsRemainder(blk, ecLen));
+  }
+  const cws = [];
+  for (let i = 0; i < Math.max(b1d, b2d); i++) for (const b of blocks) if (i < b.length) cws.push(b[i]);
+  for (let i = 0; i < ecLen; i++) for (const e of ecs) cws.push(e[i]);
+  const N = ver * 4 + 17;
+  const mod = Array.from({ length: N }, () => new Int8Array(N).fill(-1));
+  const fn = Array.from({ length: N }, () => new Uint8Array(N));
+  const setFn = (r, c, v) => { if (r >= 0 && r < N && c >= 0 && c < N) { mod[r][c] = v ? 1 : 0; fn[r][c] = 1; } };
+  const finder = (r0, c0) => {
+    for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++)
+      setFn(r0 + dr, c0 + dc, dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)));
+  };
+  finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+  for (const r of aligns) for (const c of aligns) if (!fn[r][c])
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setFn(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+  for (let i = 8; i < N - 8; i++) { setFn(6, i, i % 2 === 0); setFn(i, 6, i % 2 === 0); }
+  setFn(4 * ver + 9, 8, 1);
+  for (let i = 0; i < 9; i++) if (i !== 6) { setFn(8, i, 0); setFn(i, 8, 0); }
+  for (let i = 0; i < 8; i++) setFn(8, N - 1 - i, 0);
+  for (let i = 0; i < 7; i++) setFn(N - 1 - i, 8, 0);
+  if (ver >= 7) {
+    let rem = ver; for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const vbits = (ver << 12) | rem;
+    for (let i = 0; i < 18; i++) { const b = (vbits >>> i) & 1, r = Math.floor(i / 3), c = N - 11 + (i % 3); setFn(r, c, b); setFn(c, r, b); }
+  }
+  const allBits = []; for (const cw of cws) for (let b = 7; b >= 0; b--) allBits.push((cw >>> b) & 1);
+  let bi = 0;
+  for (let right = N - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < N; vert++) for (let j = 0; j < 2; j++) {
+      const c = right - j, r = ((right + 1) & 2) === 0 ? N - 1 - vert : vert;
+      if (!fn[r][c]) mod[r][c] = bi < allBits.length ? allBits[bi++] : 0;
+    }
+  }
+  const maskFns = [
+    (r, c) => (r + c) % 2 === 0, (r, c) => r % 2 === 0, (r, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0,
+    (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0, (r, c) => ((r * c) % 2 + (r * c) % 3) === 0,
+    (r, c) => (((r * c) % 2 + (r * c) % 3) % 2) === 0, (r, c) => (((r + c) % 2 + (r * c) % 3) % 2) === 0
+  ];
+  const applyFmt = (g, m) => {
+    const d5 = (0b01 << 3) | m; let rem = d5;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const fb = ((d5 << 10) | rem) ^ 0x5412;
+    const bit = k => (fb >>> k) & 1;
+    for (let i = 0; i <= 5; i++) g[8][i] = bit(14 - i);
+    g[8][7] = bit(8); g[8][8] = bit(7); g[7][8] = bit(6);
+    for (let i = 0; i <= 5; i++) g[5 - i][8] = bit(5 - i);
+    for (let i = 0; i < 7; i++) g[N - 1 - i][8] = bit(14 - i);
+    for (let i = 0; i < 8; i++) g[8][N - 8 + i] = bit(7 - i);
+  };
+  let bestScore = Infinity, bestGrid = null;
+  for (let m = 0; m < 8; m++) {
+    const g = mod.map((row, r) => row.map((v, c) => (!fn[r][c] && maskFns[m](r, c)) ? (v ^ 1) : v));
+    applyFmt(g, m);
+    let score = 0;
+    for (let r = 0; r < N; r++) {
+      let rr = 1, rc = 1;
+      for (let c = 1; c < N; c++) {
+        rr = g[r][c] === g[r][c - 1] ? rr + 1 : (score += rr >= 5 ? rr - 2 : 0, 1);
+        rc = g[c][r] === g[c - 1][r] ? rc + 1 : (score += rc >= 5 ? rc - 2 : 0, 1);
+      }
+      if (rr >= 5) score += rr - 2; if (rc >= 5) score += rc - 2;
+    }
+    for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) {
+      const s = g[r][c] + g[r][c + 1] + g[r + 1][c] + g[r + 1][c + 1];
+      if (s === 0 || s === 4) score += 3;
+    }
+    if (score < bestScore) { bestScore = score; bestGrid = g; }
+  }
+  const paths = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (bestGrid[r][c]) paths.push(`M${c},${r}h1v1h-1z`);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${N + 8} ${N + 8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${N + 8}" height="${N + 8}" fill="#fff"/><path d="${paths.join('')}" fill="#000"/></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+const ROOM_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
+function randCode() {
+  let out = '';
+  for (let i = 0; i < 26; i++) {
+    if (i && i % 5 === 0) out += '-';
+    out += ROOM_ALPHABET[randInt(ROOM_ALPHABET.length)];
+  }
+  return out;
+}
+$('#roomDice').onclick = () => {
+  const code = randCode();
+  $('#roomCode').value = code;
+  maybeShowRoomLink(code);
+};
 function maybeShowRoomLink(code) {
   if (!/^https?:$/.test(location.protocol)) return;
-  const url = location.origin + location.pathname + '?room=' + encodeURIComponent(code);
+  const clean = sanitizeRoom(code);
+  if (clean.replace(/-/g, '').length < 12) return;
+  const url = location.origin + location.pathname + '#room=' + encodeURIComponent(clean);
   $('#roomLink').value = url;
   $('#roomLinkWrap').hidden = false;
   const img = $('#roomQR');
-  img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(url);
-  img.hidden = false;
+  const qr = makeQrDataUrl(url);
+  if (qr) { img.src = qr; img.hidden = false; } else { img.hidden = true; }
   $('#roomLinkCopy').onclick = () => copyText(url).then(ok => toast(ok ? 'Link copied' : 'Copy failed', ok ? 'success' : 'error'));
 }
+$('#roomLock').onclick = () => {
+  roomLocked = !roomLocked;
+  updateRoomLockUI();
+  toast(roomLocked ? 'Room locked — new peers cannot join' : 'Room unlocked', roomLocked ? 'success' : 'warn');
+};
 $('#roomJoin').onclick = async () => {
   const btn = $('#roomJoin');
   btn.disabled = true;
   try {
     const code = await joinRoomCode($('#roomCode').value);
-    toast('Joined room “' + code + '” — now open UniDrop on the other device and join the same code', 'success');
+    toast('Joined room — share the link or code with your other device', 'success');
     maybeShowRoomLink(code);
   } catch (e) {
     toast(e.message || String(e), 'error');
@@ -1005,198 +1694,57 @@ $('#textSend').onclick = () => {
   for (const t of targets) enqueue(t, { kind: 'text', text });
   $('#textIn').value = '';
 };
+function revokeAllReceivedUrls() {
+  for (const it of received) {
+    if (it && it.url) { try { URL.revokeObjectURL(it.url); } catch (e) {} it.url = null; }
+    if (it && it.cleanup) void it.cleanup();
+  }
+}
+$('#clearTransfers').onclick = () => {
+  revokeAllReceivedUrls();
+  received.length = 0;
+  outJobs.length = 0;
+  for (const ul of [$('#inList'), $('#outList')]) {
+    for (const c of [...ul.children]) if (!c.classList.contains('empty')) c.remove();
+  }
+  checkEmpty();
+};
+window.addEventListener('pagehide', revokeAllReceivedUrls);
 window.addEventListener('beforeunload', e => {
   const busy = [...peers.values()].some(p => p.incoming || p.queue.length);
   if (busy) { e.preventDefault(); e.returnValue = 'A transfer is in progress'; }
 });
-if (!IFRAME_ROLE && !SELFTEST) {
-  const r = URL_PARAMS.get('room');
-  if (r) { $('#roomCode').value = r; joinRoomCode(r).then(c => maybeShowRoomLink(c)).catch(e => toast(e.message || String(e), 'error')); }
+function confirmRoomJoin(rawCode) {
+  const code = sanitizeRoom(rawCode);
+  if (!code) return;
+  switchTab(true);
+  $('#roomCode').value = code;
+  maybeShowRoomLink(code);
+  $('#promptTitle').textContent = 'Join shared room?';
+  const body = $('#promptBody');
+  body.replaceChildren();
+  body.appendChild(document.createTextNode('This link invites you to room '));
+  const b = document.createElement('b');
+  b.textContent = code;
+  body.appendChild(b);
+  body.appendChild(document.createTextNode('. Public signaling relays will be contacted to find peers.'));
+  $('#promptWrap').hidden = false;
+  $('#promptAccept').onclick = async () => {
+    $('#promptWrap').hidden = true;
+    try { await joinRoomCode(code); maybeShowRoomLink(code); }
+    catch (e) { toast(e.message || String(e), 'error'); renderPeers(); }
+  };
+  $('#promptDecline').onclick = () => { $('#promptWrap').hidden = true; };
 }
-
-/* ---------- debug/test hooks ---------- */
-window.__uni = {
-  me, createInvite, acceptInvite, acceptReply, joinRoomCode,
-  sendTextAll: t => { for (const p of [...peers.values()]) enqueue(p, { kind: 'text', text: t }); },
-  state() {
-    return {
-      peers: [...peers.values()].map(p => ({ name: p.name, emoji: p.emoji, platform: p.platform })),
-      out: outJobs.map(j => ({ kind: j.kind, name: j.kind === 'text' ? 'text' : j.file.name, status: j.status })),
-      in: received.map(r => r.kind === 'text' ? { kind: 'text', text: r.text.slice(0, 300) } : { kind: 'file', name: r.name, size: r.size, hash: r.hash })
-    };
+{
+  const qRoom = URL_PARAMS.get('room');
+  const hMatch = String(location.hash || '').match(/(?:^#|&)room=([^&]+)/);
+  const hRoom = hMatch ? decodeURIComponent(hMatch[1]) : null;
+  const r = hRoom || qRoom;
+  if (qRoom && /^https?:$/.test(location.protocol)) {
+    try { history.replaceState(null, '', location.pathname + '#room=' + encodeURIComponent(qRoom)); } catch (e) {}
   }
-};
-
-/* ============================================================
-   Built-in self-test — drives two real instances (iframes)
-   through a genuine handshake and verifies transfers by hash
-   ============================================================ */
-async function sha256(buf) { try { return buf2hex(await crypto.subtle.digest('SHA-256', buf)); } catch (e) { return null; } }
-function makeBytes(size, seed) {
-  const u = new Uint8Array(size);
-  let s = (seed >>> 0) || 123456789;
-  for (let i = 0; i < size; i++) { s = (Math.imul(s, 1664525) + 1013904222) >>> 0; u[i] = s & 255; }
-  return u;
-}
-if (IFRAME_ROLE) {
-  document.body.classList.add('iframe-mode');
-  setupIframeTest(IFRAME_ROLE);
-} else if (SELFTEST) {
-  runSelfTest(SELFTEST);
-}
-function setupIframeTest(role) {
-  const post = (evt, data) => { try { parent.postMessage(Object.assign({ __udt: 1, role, evt }, data), '*'); } catch (e) {} };
-  addEventListener('message', async e => {
-    const d = e.data;
-    if (!d || d.__udt !== 1 || d.role) return;
-    try {
-      switch (d.cmd) {
-        case 'createInvite': post('invite', { code: await createInvite() }); break;
-        case 'acceptInvite': post('reply', { reply: await acceptInvite(d.code) }); break;
-        case 'acceptReply': await acceptReply(d.code); post('ok'); break;
-        case 'joinRoom': await joinRoomCode(d.code); post('joined'); break;
-        case 'sendText': {
-          const targets = [...peers.values()];
-          for (const t of targets) enqueue(t, { kind: 'text', text: d.text });
-          post('queued', { n: targets.length });
-          break;
-        }
-        case 'sendFile': {
-          const bytes = makeBytes(d.size, d.seed);
-          const hash = await sha256(bytes);
-          const file = new File([bytes], d.name, { type: 'application/octet-stream' });
-          const targets = [...peers.values()];
-          for (const t of targets) enqueue(t, { kind: 'file', file, ac: new AbortController() });
-          post('queued', { n: targets.length, hash });
-          break;
-        }
-        case 'state': post('state', window.__uni.state()); break;
-      }
-    } catch (err) { post('error', { message: String(err && err.message || err) }); }
-  });
-  post('ready', {});
-}
-function runSelfTest(mode) {
-  const ov = document.createElement('div');
-  ov.id = 'stOverlay';
-  ov.innerHTML = '<h2>🛸 UniDrop self-test</h2><div class="stmode">mode: ' + mode + ' — two real instances connect through a ' +
-    (mode === 'room' ? 'room-code (public relay) handshake' : 'copy-paste invite handshake') +
-    ' and verify transfers by SHA-256</div><div id="stLog"></div><div id="stBadge" hidden></div>';
-  document.body.appendChild(ov);
-  const logEl = ov.querySelector('#stLog'), badge = ov.querySelector('#stBadge');
-  const log = (cls, msg) => {
-    const d = document.createElement('div');
-    d.className = 'strow ' + cls;
-    d.textContent = msg;
-    logEl.appendChild(d);
-    ov.scrollTop = ov.scrollHeight;
-    console.log('[selftest]', cls, msg);
-  };
-  const base = location.href.split(/[?#]/)[0];
-  const frames = {};
-  for (const role of ['a', 'b']) {
-    const f = document.createElement('iframe');
-    f.src = base + '?if=' + role;
-    f.style.cssText = 'width:min(520px,94vw);height:300px;border:1px solid #223;background:#0a0e1f;border-radius:8px';
-    frames[role] = f;
-    ov.appendChild(f);
-  }
-  const inboxes = { a: [], b: [] };
-  const pending = new Map();
-  addEventListener('message', e => {
-    const d = e.data;
-    if (!d || d.__udt !== 1 || !d.role) return;
-    if (d.evt === 'error') log('fail', '   [' + d.role + '] ' + d.message);
-    inboxes[d.role].push(d);
-    const w = pending.get(d.role + '|' + d.evt);
-    if (w) { pending.delete(d.role + '|' + d.evt); w(d); }
-  });
-  const once = (role, evt, timeout) => new Promise((res, rej) => {
-    const idx = inboxes[role].findIndex(x => x.evt === evt);
-    if (idx >= 0) return res(inboxes[role].splice(idx, 1)[0]);
-    const k = role + '|' + evt;
-    const t = setTimeout(() => { pending.delete(k); rej(new Error('timeout waiting for ' + role + ' → ' + evt)); }, timeout || 15000);
-    pending.set(k, d => { clearTimeout(t); res(d); });
-  });
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const cmd = (role, payload) => frames[role].contentWindow.postMessage(Object.assign({ __udt: 1 }, payload), '*');
-  const stateOf = async role => { inboxes[role].length = 0; cmd(role, { cmd: 'state' }); return once(role, 'state', 10000); };
-  const waitUntil = async (fn, timeout, label) => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < timeout) { if (await fn()) return; await sleep(400); }
-    throw new Error('timeout: ' + label);
-  };
-  const results = [];
-  const step = async (name, fn) => {
-    try { await fn(); log('pass', '✓ ' + name); results.push(true); }
-    catch (e) { log('fail', '✗ ' + name + ' — ' + (e && e.message || e)); results.push(false); }
-  };
-  (async () => {
-    await step('both app instances loaded', () => Promise.all([once('a', 'ready', 20000), once('b', 'ready', 20000)]));
-    if (mode === 'manual') {
-      let invite, reply;
-      await step('A creates invite code', async () => {
-        cmd('a', { cmd: 'createInvite' });
-        invite = (await once('a', 'invite', 25000)).code;
-        log('info', '   invite size: ' + fmtBytes(invite.length));
-      });
-      await step('B accepts invite, creates reply', async () => {
-        cmd('b', { cmd: 'acceptInvite', code: invite });
-        reply = (await once('b', 'reply', 25000)).reply;
-      });
-      await step('A accepts reply — WebRTC opens', async () => {
-        cmd('a', { cmd: 'acceptReply', code: reply });
-        await once('a', 'ok', 25000);
-      });
-    } else {
-      const code = 'st-' + uid();
-      await step('both devices join room', async () => {
-        cmd('b', { cmd: 'joinRoom', code });
-        cmd('a', { cmd: 'joinRoom', code });
-        await once('b', 'joined', 60000);
-        await once('a', 'joined', 60000);
-      });
-    }
-    await step('devices discover each other', () => waitUntil(async () => {
-      const a = await stateOf('a'), b = await stateOf('b');
-      return a.peers.length >= 1 && b.peers.length >= 1;
-    }, mode === 'room' ? 90000 : 30000, 'peer discovery'));
-    await step('text B → A', async () => {
-      const msg = 'Hello from device B — UniDrop works! ✓ ' + uid();
-      cmd('b', { cmd: 'sendText', text: msg });
-      await once('b', 'queued', 10000);
-      await waitUntil(async () => {
-        const a = await stateOf('a');
-        return a.in.some(r => r.kind === 'text' && r.text === msg);
-      }, 20000, 'text arrival');
-    });
-    await step('file A → B — 3.5 MB chunked, hash-verified', async () => {
-      const size = 3.5 * 1024 * 1024, seed = 42;
-      cmd('a', { cmd: 'sendFile', name: 'st-3.5mb.bin', size, seed });
-      const q = await once('a', 'queued', 10000);
-      await waitUntil(async () => {
-        const a = await stateOf('a');
-        if (!a.out.some(j => j.name === 'st-3.5mb.bin' && j.status === 'done')) return false;
-        const b = await stateOf('b');
-        const f = b.in.find(r => r.kind === 'file' && r.name === 'st-3.5mb.bin');
-        return f && f.size === size && (!q.hash || f.hash === q.hash);
-      }, 90000, '3.5 MB transfer');
-    });
-    await step('file B → A — 1-byte edge case, hash-verified', async () => {
-      cmd('b', { cmd: 'sendFile', name: 'st-tiny.bin', size: 1, seed: 7 });
-      const q = await once('b', 'queued', 10000);
-      await waitUntil(async () => {
-        const a = await stateOf('a');
-        const f = a.in.find(r => r.kind === 'file' && r.name === 'st-tiny.bin');
-        return f && f.size === 1 && (!q.hash || f.hash === q.hash);
-      }, 30000, 'tiny transfer');
-    });
-    const ok = results.length > 0 && results.every(Boolean);
-    badge.hidden = false;
-    badge.className = ok ? 'pass' : 'fail';
-    badge.textContent = ok ? '✅ ALL TESTS PASSED — P2P engine verified' : '❌ ' + results.filter(r => !r).length + ' test(s) failed';
-    document.title = (ok ? 'PASS' : 'FAIL') + ' — UniDrop self-test';
-  })();
+  if (r) confirmRoomJoin(r);
 }
 /*END*/
 </script>
