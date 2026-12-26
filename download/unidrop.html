@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KtD9yNian/imwlZDLVaENW1Ib17wEn5r9sfFnGAhoMo=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lc06ab3uAX04vLO7peb7rfvc0/Cr+SMNcI/qW+46lr4=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#2D3FE0">
@@ -1365,6 +1365,8 @@ const RELIABLE_RELAYS = [
   'wss://nostr.azzamo.net'
 ];
 const TURN_URL_RE = /^turns?:[a-z0-9.\[\]:-]+(?:\?transport=(?:udp|tcp))?$/i;
+const CLOUDFLARE_TURN_WS = 'wss://unidrop-turn.theanantastore.workers.dev/turn-ws';
+let cachedTurnIce = null;
 
 function getIceConfig() {
   const servers = ICE.iceServers.map(s => ({ urls: [...s.urls] }));
@@ -1383,6 +1385,52 @@ function getIceConfig() {
   if (cred) entry.credential = cred;
   servers.push(entry);
   return { iceServers: servers };
+}
+async function getIceConfigWithTurn() {
+  const baseCfg = getIceConfig();
+  const manualTurn = ($('#turnUrl') && $('#turnUrl').value || '').trim();
+  if (manualTurn) return baseCfg;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return baseCfg;
+  if (location.origin !== 'https://sandeep-s01.github.io' && location.origin !== 'https://unidrop-turn.theanantastore.workers.dev') return baseCfg;
+  if (cachedTurnIce && Date.now() < cachedTurnIce.exp) {
+    return { iceServers: [...baseCfg.iceServers, ...cachedTurnIce.servers] };
+  }
+  try {
+    const minted = await new Promise((resolve) => {
+      let done = false;
+      let ws = null;
+      const finish = v => {
+        if (done) return;
+        done = true;
+        clearTimeout(tm);
+        try { if (ws && ws.readyState < 2) ws.close(); } catch (e) {}
+        resolve(v);
+      };
+      const tm = setTimeout(() => finish(null), 2200);
+      try {
+        ws = new WebSocket(CLOUDFLARE_TURN_WS);
+        ws.onmessage = ev => {
+          try {
+            const d = JSON.parse(ev.data);
+            if (d && Array.isArray(d.iceServers) && d.iceServers.length) {
+              const turnEntries = d.iceServers.filter(s => {
+                const u = Array.isArray(s.urls) ? s.urls.join(' ') : String(s.urls || '');
+                return /\bturns?:/i.test(u) && s.username && s.credential;
+              });
+              finish(turnEntries.length ? turnEntries : null);
+            } else finish(null);
+          } catch (e) { finish(null); }
+        };
+        ws.onerror = () => finish(null);
+        ws.onclose = () => finish(null);
+      } catch (e) { finish(null); }
+    });
+    if (minted && minted.length) {
+      cachedTurnIce = { servers: minted, exp: Date.now() + 1800000 };
+      return { iceServers: [...baseCfg.iceServers, ...minted] };
+    }
+  } catch (e) {}
+  return baseCfg;
 }
 
 const TRYSTERO_URLS = ['./vendor/trystero/index.js'];
@@ -1591,7 +1639,7 @@ function closePrivacyAndSync() {
   closeModal($('#privacyModal'));
   if (roomHandle && !peers.size) {
     const curPass = $('#e2eePass').value || '';
-    const curTurn = ($('#turnUrl').value || '').trim();
+    const curTurn = [$('#turnUrl').value || '', $('#turnUser').value || '', $('#turnCred').value || ''].map(v => v.trim()).join('\0');
     if (roomHandle.pass !== curPass || roomHandle.turn !== curTurn) {
       void joinRoomCode(roomHandle.code, { silent: roomHandle.silent });
     }
@@ -2155,7 +2203,7 @@ async function joinRoomCode(raw, opts = {}) {
     throw new Error('Enter the shared passphrase under Privacy and network first');
   }
   const curPass = $('#e2eePass').value || '';
-  const curTurn = ($('#turnUrl').value || '').trim();
+  const curTurn = [$('#turnUrl').value || '', $('#turnUser').value || '', $('#turnCred').value || ''].map(v => v.trim()).join('\0');
   const mySeq = ++roomJoinSeq;
   const silent = !!(opts && opts.silent);
   if (silent && typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -2163,7 +2211,7 @@ async function joinRoomCode(raw, opts = {}) {
     return code;
   }
   setStatus('searching', silent ? 'Ready — scan QR or enter code' : 'Connecting to relays…');
-  const mod = await loadTrystero();
+  const [mod, iceCfg] = await Promise.all([loadTrystero(), getIceConfigWithTurn()]);
   if (mySeq !== roomJoinSeq) return null;
   if (roomHandle) {
     try { await roomHandle.room.leave(); } catch (e) {}
@@ -2176,7 +2224,6 @@ async function joinRoomCode(raw, opts = {}) {
   roomLocked = false;
   updateRoomLockUI();
 
-  const iceCfg = getIceConfig();
   const turnConfigured = iceCfg.iceServers.some(s => String(Array.isArray(s.urls) ? s.urls[0] : s.urls).startsWith('turn'));
   const handleRef = { room: null, code, pass: curPass, turn: curTurn, silent, diagText: '', sawPeer: false, peerSeenAt: 0, warnedFail: false, warnedNoRelays: false, warnedWaiting: false };
   const updRoomDiag = (kind, msg) => {
@@ -2188,7 +2235,7 @@ async function joinRoomCode(raw, opts = {}) {
     if (roomHandle !== handleRef || peers.size || handleRef.sawPeer) return;
     handleRef.sawPeer = true;
     handleRef.peerSeenAt = Date.now();
-    updRoomDiag('searching', 'Device found — connecting directly…');
+    updRoomDiag('searching', turnConfigured ? 'Device found — connecting via relay/direct…' : 'Device found — connecting directly…');
     toast('Other device found — connecting…');
   };
   const onIceBlocked = () => {
