@@ -18,7 +18,7 @@ const chunkHeaderSize = 14;
 const minChunkSize = maxActionFrameBytes - chunkHeaderSize;
 const maxChunkSize = maxBulkFrameBytes - chunkHeaderSize;
 const defaultMaxReceiveBytes = 256 * 1024 ** 2;
-const maxControlBufferedBytes = 1024 ** 2;
+const maxControlBufferedBytes = 2 * 1024 ** 2;
 const maxPendingTransfers = 1024;
 const maxPendingPerPeer = 64;
 const maxDecisions = 128;
@@ -774,15 +774,35 @@ const createActionWireManager = ({ resolveTransport, getPeerIds, canReceiveFromP
 				failTransfer(err, false, false);
 			});
 			await permission;
+			const slabBytes = txChunkSize * 32;
+			let slabStart = -1;
+			let slabData = null;
+			let lastProgressAt = 0;
 			for (let offset = 0; offset < size; offset += txChunkSize) {
 				check();
 				const length = Math.min(txChunkSize, size - offset);
+				let chunkSlice;
+				if (source instanceof Uint8Array) {
+					chunkSlice = source.subarray(offset, offset + length);
+				} else {
+					if (!slabData || offset >= slabStart + slabData.length) {
+						slabStart = offset;
+						const slabEnd = Math.min(size, offset + slabBytes);
+						slabData = new Uint8Array(await source.slice(slabStart, slabEnd).arrayBuffer());
+						check();
+					}
+					chunkSlice = slabData.subarray(offset - slabStart, offset - slabStart + length);
+				}
 				const bytes = buildControlPacket(chunkKind, transferId, chunkHeaderSize + length);
 				viewOf(bytes).setFloat64(controlHeaderSize, offset);
-				bytes.set(source instanceof Uint8Array ? source.subarray(offset, offset + length) : new Uint8Array(await source.slice(offset, offset + length).arrayBuffer()), chunkHeaderSize);
+				bytes.set(chunkSlice, chunkHeaderSize);
 				await sendFrameToTransport(transport, bytes, check, signal, transferId);
 				transfers.forEach((t) => t.touch());
-				progressCb?.((offset + length) / size, peerId, metadata);
+				const now = Date.now();
+				if (offset + length >= size || now - lastProgressAt >= 64) {
+					lastProgressAt = now;
+					progressCb?.((offset + length) / size, peerId, metadata);
+				}
 			}
 			check();
 			if (currentBulkState().phase === "streaming") bulkState = { phase: "done" };
@@ -855,7 +875,10 @@ const createActionWireManager = ({ resolveTransport, getPeerIds, canReceiveFromP
 			drain();
 		} else {
 			const registration = rxActions.get(transfer.message.type);
-			if (registration) emitRxProgress(registration, rxState.offset / totalSize, peerId, transfer.message.metadata);
+			if (registration && (!rxState.lastProgAt || now - rxState.lastProgAt >= 64)) {
+				rxState.lastProgAt = now;
+				emitRxProgress(registration, rxState.offset / totalSize, peerId, transfer.message.metadata);
+			}
 		}
 	};
 	const makeWireAction = (type, options = {}) => {

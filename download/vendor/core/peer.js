@@ -179,7 +179,7 @@ var peer_default = (initiator, config) => {
 	};
 	const setupDataChannel = (channel) => {
 		channel.binaryType = "arraybuffer";
-		channel.bufferedAmountLowThreshold = 65535;
+		channel.bufferedAmountLowThreshold = 262144;
 		const failData = () => {
 			warn("excessive pre-handler data; disconnecting peer");
 			channel.close();

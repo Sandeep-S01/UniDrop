@@ -3,10 +3,12 @@ import { maxActionFrameBytes, maxBulkFrameBytes } from "./data-limits.js";
 import { noOp, resetTimer, unrefTimer } from "./utils.js";
 
 // src/peer-transport.ts
-const backpressureWaitTimeoutMs = 1e4;
+const backpressureWaitTimeoutMs = 15e3;
+const maxBulkBufferedBytes = 1048576;
 const waitForBufferedAmountLow = (channel, signal, timeoutMs = backpressureWaitTimeoutMs) => {
 	if (signal?.aborted) return false;
-	if (channel.readyState !== "open" || channel.bufferedAmount <= (channel.bufferedAmountLowThreshold ?? 0)) return channel.readyState === "open";
+	const highWater = Math.max(channel.bufferedAmountLowThreshold ?? 0, maxBulkBufferedBytes);
+	if (channel.readyState !== "open" || channel.bufferedAmount <= highWater) return channel.readyState === "open";
 	return new Promise((res) => {
 		let settled = false;
 		let timeout = null;
@@ -37,7 +39,7 @@ const waitForBufferedAmountLow = (channel, signal, timeoutMs = backpressureWaitT
 			finish(false);
 			return;
 		}
-		if (channel.bufferedAmount <= (channel.bufferedAmountLowThreshold ?? 0)) finish(true);
+		if (channel.bufferedAmount <= highWater) finish(true);
 	});
 };
 const destroyAfterFlush = (peer, graceMs = 40, capMs = 150, onDone) => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lc06ab3uAX04vLO7peb7rfvc0/Cr+SMNcI/qW+46lr4=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FPgi4m0MwXE/0q2BuZuBoru5vRlPx2CPNh/xYBtgk/c=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#2D3FE0">
@@ -1416,6 +1416,11 @@ async function getIceConfigWithTurn() {
               const turnEntries = d.iceServers.filter(s => {
                 const u = Array.isArray(s.urls) ? s.urls.join(' ') : String(s.urls || '');
                 return /\bturns?:/i.test(u) && s.username && s.credential;
+              }).map(s => {
+                const rawUrls = Array.isArray(s.urls) ? s.urls : [s.urls];
+                // Prefer TCP/TLS TURN over lossy UDP TURN (host/srflx LAN candidates still win via higher ICE priority).
+                const tcpUrls = rawUrls.filter(u => /transport=tcp|^turns:/i.test(String(u)));
+                return tcpUrls.length ? { ...s, urls: tcpUrls } : s;
               });
               finish(turnEntries.length ? turnEntries : null);
             } else finish(null);
@@ -2034,6 +2039,7 @@ function resetManualAnswer() {
 }
 function wireChannel(key, pc, dc, role = 'offer') {
   dc.binaryType = 'arraybuffer';
+  dc.bufferedAmountLowThreshold = 262144;
   let p = null;
   const markFail = msg => {
     if (p) return;
@@ -2064,10 +2070,32 @@ function wireChannel(key, pc, dc, role = 'offer') {
       if (pendingManualAnswer.failTimer) clearTimeout(pendingManualAnswer.failTimer);
       pendingManualAnswer = null;
     }
+    const sctpMax = Number(pc.sctp && pc.sctp.maxMessageSize) || CHUNK;
+    const maxChunk = sctpMax >= 262144 ? 245760 : CHUNK;
+    const waitDrain = () => {
+      if (dc.readyState !== 'open') return Promise.reject(new Error('closed'));
+      if (dc.bufferedAmount <= 1048576) return true;
+      return new Promise((res, rej) => {
+        const done = ok => {
+          dc.removeEventListener('bufferedamountlow', onLow);
+          dc.removeEventListener('close', onClose);
+          clearTimeout(tm);
+          ok ? res(true) : rej(new Error('closed'));
+        };
+        const onLow = () => done(true);
+        const onClose = () => done(false);
+        const tm = setTimeout(() => done(dc.readyState === 'open'), 10000);
+        dc.addEventListener('bufferedamountlow', onLow);
+        dc.addEventListener('close', onClose);
+        if (dc.bufferedAmount <= 1048576) done(true);
+      });
+    };
     p = peerReady(key, {
       kind: 'manual',
       send: o => dc.send(JSON.stringify(o)),
       sendChunk: u => dc.send(u),
+      waitDrain,
+      maxChunk,
       close: () => { try { dc.close(); } catch (e) {} try { pc.close(); } catch (e) {} }
     });
     sendHello(p);
@@ -2709,6 +2737,9 @@ function rowShell(list, name, stateText, monoTitle = false, withBar = true) {
   };
 }
 function setRowProgress(row, pct, meta, startMs) {
+  const now = performance.now();
+  if (pct < 1 && row._lastProgAt && now - row._lastProgAt < 80) return;
+  row._lastProgAt = now;
   row.setProgress(pct);
   const p = Math.round(pct * 100);
   row.li.querySelector('.tstate').textContent = `Receiving, ${fmtBytes(meta ? meta.size : 0)} · ${p}%`;
@@ -2968,20 +2999,37 @@ async function runJob(p, job) {
   const verdict = await waitOnce(p, 'acc:' + job.id, ACCEPT_TIMEOUT_MS).catch(() => 'decline');
   if (job.canceled || p.abortedIds.has(job.id)) throw new Error('canceled');
   if (verdict !== 'accept') { markOutDone(job, 'Declined by ' + p.name); return; }
-  const total = Math.max(1, Math.ceil(file.size / CHUNK));
-  let sent = 0;
+  const txChunk = p.transport.maxChunk || CHUNK;
+  const total = Math.max(1, Math.ceil(file.size / txChunk));
+  const slabBytes = txChunk * 8;
+  let slabStart = -1, slabU8 = null, sent = 0, lastUiAt = 0;
+  const tstateEl = job.row.li.querySelector('.tstate');
   while (sent < total) {
     while (sent - (p.acked.get(job.id) || 0) >= WINDOW) await waitOnce(p, 'ack:' + job.id, ACK_TIMEOUT_MS);
+    if (p.transport.waitDrain) {
+      const dr = p.transport.waitDrain();
+      if (dr !== true) await dr;
+    }
     if (job.canceled || p.abortedIds.has(job.id)) throw new Error('canceled');
-    const buf = await file.slice(sent * CHUNK, (sent + 1) * CHUNK).arrayBuffer();
-    const u8 = new Uint8Array(buf);
+    const off = sent * txChunk;
+    const end = Math.min(file.size, off + txChunk);
+    if (!slabU8 || off >= slabStart + slabU8.length) {
+      slabStart = off;
+      slabU8 = new Uint8Array(await file.slice(slabStart, Math.min(file.size, slabStart + slabBytes)).arrayBuffer());
+      if (job.canceled || p.abortedIds.has(job.id)) throw new Error('canceled');
+    }
+    const u8 = slabU8.subarray(off - slabStart, end - slabStart);
     const wireU8 = e2eeKey ? await e2eeEncryptBytes(e2eeKey, u8, 'chunk:' + job.id + ':' + sent) : u8;
     p.transport.sendChunk(wireU8);
     sent++;
-    const pct = sent / total, pInt = Math.round(pct * 100);
-    job.row.setProgress(pct);
-    job.row.li.querySelector('.tstate').textContent = `Sending, ${fmtBytes(file.size)} · ${pInt}%`;
-    setWireProgress(true, `Sending ${file.name}, ${pInt}%`, pct, formatEta(startMs, pct));
+    const pct = sent / total, now = performance.now();
+    if (sent === total || now - lastUiAt >= 80) {
+      lastUiAt = now;
+      const pInt = Math.round(pct * 100);
+      job.row.setProgress(pct);
+      tstateEl.textContent = `Sending, ${fmtBytes(file.size)} · ${pInt}%`;
+      setWireProgress(true, `Sending ${file.name}, ${pInt}%`, pct, formatEta(startMs, pct));
+    }
   }
   safeCtrl(p, { t: 'done', id: job.id, sha256: e2eeKey ? null : fileHash });
   await waitOnce(p, 'rdone:' + job.id, 120000);
@@ -3000,13 +3048,18 @@ async function sendFileRoom(p, job, e2eeKey) {
       payload = await e2eeEncryptBytes(e2eeKey, new Uint8Array(await file.arrayBuffer()), 'file:' + job.id);
       metadata = { id: job.id, name: 'encrypted.unidrop', type: 'application/octet-stream', e2ee };
     }
+    let lastUiAt = 0;
+    const tstateEl = job.row.li.querySelector('.tstate');
     await roomHandle.acts.fileAct.send(payload, {
       target: p.key.slice(5),
       metadata,
       onProgress: pct => {
+        const now = performance.now();
+        if (pct < 1 && now - lastUiAt < 80) return;
+        lastUiAt = now;
         const pInt = Math.round(pct * 100);
         job.row.setProgress(pct);
-        job.row.li.querySelector('.tstate').textContent = `Sending, ${fmtBytes(file.size)} · ${pInt}%`;
+        tstateEl.textContent = `Sending, ${fmtBytes(file.size)} · ${pInt}%`;
         setWireProgress(true, `Sending ${file.name}, ${pInt}%`, pct, formatEta(startMs, pct));
       },
       signal: job.ac.signal
