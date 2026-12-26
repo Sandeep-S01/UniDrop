@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Igx+CPSEraQNw1l1d5jWJRoyNrJ54wn6Ldb7iyoHuJ4=' 'self'; style-src 'sha256-GT9enzsFu/5H5TEWqKstJtxCcxXLdKbKqT0JXfJclVk=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Igx+CPSEraQNw1l1d5jWJRoyNrJ54wn6Ldb7iyoHuJ4=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#2D3FE0">
@@ -517,6 +517,9 @@ main{
 .dropzone-sub{color:var(--muted)}
 
 .stagedbox{
+  max-width:1120px;
+  width:100%;
+  margin:0 auto 16px;
   background:var(--card);
   border:1px solid var(--accent);
   border-radius:16px;
@@ -1078,6 +1081,14 @@ main{
     </div>
   </div>
 
+  <div id="sharedStageWrap" class="stagedbox" hidden>
+    <span id="sharedStageText"></span>
+    <div class="pair-btns">
+      <button type="button" class="btn-outline" id="sharedStageClear">Discard</button>
+      <button type="button" class="btn-primary" id="sharedStageSend">Send staged files</button>
+    </div>
+  </div>
+
   <!-- UNPAIRED / PAIR VIEW (matches board_1 & board_4 left) -->
   <div class="pair-grid" id="pairView">
     <h1 class="mob-pair-head">Pair with your other device</h1>
@@ -1132,14 +1143,6 @@ main{
         <span class="dropzone-title" id="dropTitle">Drop files</span>
         <span class="dropzone-sub">or click to choose. Up to 2 GB each.</span>
       </button>
-
-      <div id="sharedStageWrap" class="stagedbox" hidden>
-        <span id="sharedStageText"></span>
-        <div class="pair-btns">
-          <button type="button" class="btn-outline" id="sharedStageClear">Discard</button>
-          <button type="button" class="btn-primary" id="sharedStageSend">Send staged files</button>
-        </div>
-      </div>
 
       <div class="text-card" id="textCard">
         <label for="textIn">Send text or a link</label>
