@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Igx+CPSEraQNw1l1d5jWJRoyNrJ54wn6Ldb7iyoHuJ4=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KwO7dGv4NR/f7vKwSe8E/19cUacnemgI0nIMAkkziDo=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#2D3FE0">
@@ -1476,6 +1476,8 @@ const received = [];
 const outJobs = [];
 let roomHandle = null;
 let pendingManual = null;
+let pendingManualAnswer = null;
+let inviteGenInFlight = null;
 let roomLocked = false;
 let manualPairOpen = false;
 const blockedPeers = new Set();
@@ -1917,9 +1919,9 @@ function checkEmpty() {
    PAIRING — Manual invite mode (pure WebRTC, zero servers)
    ============================================================ */
 const encSDP = d => btoa(JSON.stringify({ type: d.type, sdp: d.sdp }));
-const decSDP = s => { const j = JSON.parse(atob(String(s).replace(/\s+/g, ''))); if (!j || j.type !== 'offer' && j.type !== 'answer' || !j.sdp) throw new Error('not a valid code'); return j; };
+const decSDP = s => { const j = JSON.parse(atob(String(s).replace(/\s+/g, ''))); if (!j || j.type !== 'offer' && j.type !== 'answer' || !j.sdp) throw new Error('Not a valid code'); return j; };
 
-function gathered(pc, ms = 3500) {
+function gathered(pc, ms = 2500) {
   return new Promise(res => {
     if (pc.iceGatheringState === 'complete') return res();
     const t = setTimeout(res, ms);
@@ -1928,22 +1930,73 @@ function gathered(pc, ms = 3500) {
     });
   });
 }
-function resetManual() {
-  if (pendingManual) { try { pendingManual.pc.close(); } catch (e) {} pendingManual = null; }
+function resetManualUi() {
+  if ($('#invAcceptReply')) { $('#invAcceptReply').disabled = false; $('#invAcceptReply').textContent = 'Connect'; }
 }
-function wireChannel(key, pc, dc) {
+function clearManualInputs() {
+  if ($('#invOffer')) $('#invOffer').value = '';
+  if ($('#invOfferCopy')) $('#invOfferCopy').disabled = true;
+  if ($('#invReplyIn')) $('#invReplyIn').value = '';
+  if ($('#invOfferIn')) $('#invOfferIn').value = '';
+  if ($('#invAnswerOut')) $('#invAnswerOut').value = '';
+  if ($('#invAnswerCopy')) $('#invAnswerCopy').disabled = true;
+  resetManualUi();
+}
+function resetManual() {
+  if (pendingManual) {
+    if (pendingManual.failTimer) clearTimeout(pendingManual.failTimer);
+    try { pendingManual.pc.close(); } catch (e) {}
+    pendingManual = null;
+  }
+  resetManualUi();
+}
+function resetManualAnswer() {
+  if (pendingManualAnswer) {
+    if (pendingManualAnswer.failTimer) clearTimeout(pendingManualAnswer.failTimer);
+    try { pendingManualAnswer.pc.close(); } catch (e) {}
+    pendingManualAnswer = null;
+  }
+}
+function wireChannel(key, pc, dc, role = 'offer') {
   dc.binaryType = 'arraybuffer';
   let p = null;
-  const transport = {
-    kind: 'manual',
-    send: o => dc.send(JSON.stringify(o)),
-    sendChunk: u => dc.send(u),
-    close: () => { try { dc.close(); } catch (e) {} try { pc.close(); } catch (e) {} }
+  const markFail = msg => {
+    if (p) return;
+    if (role === 'offer' && pendingManual && pendingManual.key === key) {
+      resetManual();
+      toast(msg, 'error');
+    } else if (role === 'answer' && pendingManualAnswer && pendingManualAnswer.key === key) {
+      resetManualAnswer();
+      toast(msg, 'error');
+    }
+  };
+  pc.oniceconnectionstatechange = () => {
+    if (!p && pc.iceConnectionState === 'failed') {
+      markFail('Could not connect directly on this network — tap Create invite to retry or add a relay');
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    if (!p && pc.connectionState === 'failed') {
+      markFail('Could not connect directly on this network — tap Create invite to retry or add a relay');
+    }
   };
   dc.onopen = async () => {
-    if (pendingManual && pendingManual.key === key) pendingManual = null;
-    p = peerReady(key, transport);
+    if (pendingManual && pendingManual.key === key) {
+      if (pendingManual.failTimer) clearTimeout(pendingManual.failTimer);
+      pendingManual = null;
+    }
+    if (pendingManualAnswer && pendingManualAnswer.key === key) {
+      if (pendingManualAnswer.failTimer) clearTimeout(pendingManualAnswer.failTimer);
+      pendingManualAnswer = null;
+    }
+    p = peerReady(key, {
+      kind: 'manual',
+      send: o => dc.send(JSON.stringify(o)),
+      sendChunk: u => dc.send(u),
+      close: () => { try { dc.close(); } catch (e) {} try { pc.close(); } catch (e) {} }
+    });
     sendHello(p);
+    clearManualInputs();
     closeModal($('#offlineModal'));
     try {
       const sas = await computeSas(pc.localDescription?.sdp, pc.remoteDescription?.sdp);
@@ -1966,28 +2019,61 @@ async function createInvite() {
   const pc = new RTCPeerConnection(getIceConfig());
   const dc = pc.createDataChannel('ud', { ordered: true });
   const key = 'man:' + uid();
-  wireChannel(key, pc, dc);
+  wireChannel(key, pc, dc, 'offer');
+  const entry = { pc, key, replyApplied: false, failTimer: null };
+  pendingManual = entry;
   await pc.setLocalDescription(await pc.createOffer());
   await gathered(pc);
-  pendingManual = { pc, key };
+  if (pendingManual !== entry) {
+    try { pc.close(); } catch (e) {}
+    throw new Error('Invite replaced by a newer request');
+  }
   return encSDP(pc.localDescription);
 }
 async function acceptReply(code) {
-  if (!pendingManual) throw new Error('Create an invite first');
+  if (!pendingManual || !pendingManual.pc) throw new Error('Create a new invite code first');
+  if (pendingManual.pc.signalingState === 'stable') {
+    if (pendingManual.replyApplied) return false;
+    throw new Error('Create a new invite code first');
+  }
   const d = decSDP(code);
-  if (d.type !== 'answer') throw new Error('Not a valid reply code');
-  await pendingManual.pc.setRemoteDescription(d);
+  if (d.type !== 'answer') {
+    throw new Error(d.type === 'offer' ? 'That is an invite code — paste the reply code from the other device' : 'Not a valid reply code');
+  }
+  const entry = pendingManual;
+  entry.replyApplied = true;
+  try {
+    await entry.pc.setRemoteDescription(d);
+    entry.failTimer = setTimeout(() => {
+      if (pendingManual === entry && entry.pc.iceConnectionState !== 'connected' && entry.pc.iceConnectionState !== 'completed') {
+        resetManual();
+        toast('Connection timed out — try Create invite again or use Room mode', 'warn');
+      }
+    }, 15000);
+    return true;
+  } catch (e) {
+    if (pendingManual === entry && entry.pc.signalingState !== 'stable') entry.replyApplied = false;
+    throw e;
+  }
 }
 async function acceptInvite(code) {
-  resetManual();
   const d = decSDP(code);
-  if (d.type !== 'offer') throw new Error('Not a valid invite code');
+  if (d.type !== 'offer') {
+    throw new Error(d.type === 'answer' ? 'Paste the invite code here, not a reply code' : 'Not a valid invite code');
+  }
+  resetManualAnswer();
   const pc = new RTCPeerConnection(getIceConfig());
   const key = 'man:' + uid();
-  pc.ondatachannel = e => wireChannel(key, pc, e.channel);
+  const entry = { pc, key, failTimer: null };
+  pendingManualAnswer = entry;
+  pc.ondatachannel = e => wireChannel(key, pc, e.channel, 'answer');
   await pc.setRemoteDescription(d);
   await pc.setLocalDescription(await pc.createAnswer());
   await gathered(pc);
+  if (pendingManualAnswer !== entry) {
+    try { pc.close(); } catch (e) {}
+    throw new Error('Reply replaced by a newer request');
+  }
   return encSDP(pc.localDescription);
 }
 
@@ -2736,14 +2822,32 @@ $('#offTabStart').onclick = () => setOfflineTab(true);
 $('#offTabGot').onclick = () => setOfflineTab(false);
 
 $('#tabInvite').onclick = () => { setOfflineTab(true); openModal($('#offlineModal'), $('#openOfflineBtn')); };
+async function generateOfferIntoUi() {
+  if (inviteGenInFlight) return inviteGenInFlight;
+  const b = $('#invCreate');
+  if (b) b.disabled = true;
+  if ($('#invOffer') && !$('#invOffer').value) $('#invOffer').placeholder = 'Creating invite code…';
+  inviteGenInFlight = (async () => {
+    try {
+      const code = await createInvite();
+      $('#invOffer').value = code;
+      $('#invOfferCopy').disabled = false;
+      $('#invOffer').placeholder = 'Tap Create invite if not generated yet...';
+      return code;
+    } finally {
+      if (b) b.disabled = false;
+      inviteGenInFlight = null;
+    }
+  })();
+  return inviteGenInFlight;
+}
 async function openOfflineForHuman(trigger) {
   setOfflineTab(true);
   openModal($('#offlineModal'), trigger);
-  if (!$('#invOffer').value) {
-    try {
-      $('#invOffer').value = await createInvite();
-      $('#invOfferCopy').disabled = false;
-    } catch (e) {}
+  if (!$('#invOffer').value || !pendingManual || pendingManual.pc.signalingState !== 'have-local-offer') {
+    $('#invOffer').value = '';
+    $('#invOfferCopy').disabled = true;
+    try { await generateOfferIntoUi(); } catch (e) {}
   }
 }
 $('#openOfflineBtn').onclick = () => void openOfflineForHuman($('#openOfflineBtn'));
@@ -2952,13 +3056,10 @@ $('#roomJoin').onclick = async () => {
 };
 
 $('#invCreate').onclick = async () => {
-  const b = $('#invCreate'); b.disabled = true;
   try {
-    $('#invOffer').value = await createInvite();
-    $('#invOfferCopy').disabled = false;
+    await generateOfferIntoUi();
     toast('Invite code ready', 'success');
   } catch (e) { toast(e.message || String(e), 'error'); }
-  finally { b.disabled = false; }
 };
 $('#invOfferCopy').onclick = () => copyText($('#invOffer').value).then(ok => toast(ok ? 'Code copied' : 'Copy failed', ok ? 'success' : 'warn'));
 $('#invAnswer').onclick = async () => {
@@ -2972,8 +3073,17 @@ $('#invAnswer').onclick = async () => {
 };
 $('#invAnswerCopy').onclick = () => copyText($('#invAnswerOut').value).then(ok => toast(ok ? 'Reply copied' : 'Copy failed', ok ? 'success' : 'warn'));
 $('#invAcceptReply').onclick = async () => {
-  try { await acceptReply($('#invReplyIn').value); }
-  catch (e) { toast(e.message || 'Invalid reply code', 'error'); }
+  const b = $('#invAcceptReply');
+  if (b.disabled) return;
+  b.disabled = true;
+  b.textContent = 'Connecting…';
+  try {
+    const applied = await acceptReply($('#invReplyIn').value);
+    if (!applied) toast('Already connecting — wait a moment or click Create invite for a new code', 'warn');
+  } catch (e) {
+    toast(e.message || 'Invalid reply code', 'error');
+    resetManualUi();
+  }
 };
 
 const EXIF_STRIP_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
