@@ -19,7 +19,7 @@ function collectFiles(dir, out = []) {
 const files = {};
 for (const full of collectFiles(DOWNLOAD_DIR)) {
   const rel = relative(DOWNLOAD_DIR, full).replace(/\\/g, "/");
-  if (rel === "README.md") continue;
+  if (rel === "README.md" || /\.(woff2?|png|ico)$/i.test(rel)) continue;
   const target = rel === "unidrop.html" ? "index.html" : rel;
   files[target] = { content: readFileSync(full, "utf8") };
 }

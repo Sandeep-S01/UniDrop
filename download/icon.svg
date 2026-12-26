@@ -1,19 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0a0e1f"/>
-      <stop offset="100%" stop-color="#172042"/>
-    </linearGradient>
-    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#6d8dff"/>
-      <stop offset="100%" stop-color="#31d0c6"/>
-    </linearGradient>
-  </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
-  <ellipse cx="64" cy="72" rx="42" ry="15" fill="url(#acc)"/>
-  <path d="M40 66c0-17 11-28 24-28s24 11 24 28z" fill="#b9c6ff"/>
-  <ellipse cx="64" cy="72" rx="18" ry="5" fill="#08101f" opacity=".35"/>
-  <circle cx="44" cy="73" r="3" fill="#0a0e1f"/>
-  <circle cx="64" cy="76" r="3" fill="#0a0e1f"/>
-  <circle cx="84" cy="73" r="3" fill="#0a0e1f"/>
+  <rect width="128" height="128" rx="28" fill="#2D3FE0"/>
+  <g transform="translate(24 24) scale(3.3333)" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round">
+    <circle cx="5" cy="17" r="2.5"/>
+    <circle cx="19" cy="17" r="2.5"/>
+    <path d="M5 14C6 4 18 4 19 14"/>
+  </g>
 </svg>
