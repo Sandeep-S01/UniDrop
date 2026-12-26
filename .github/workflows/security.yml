@@ -1,0 +1,47 @@
+name: UniDrop Security CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify CSP hashes match download/unidrop.html and _headers
+        run: |
+          node scripts/update_csp_hash.mjs
+          git diff --exit-code
+
+      - name: Syntax-check scripts and service worker
+        run: |
+          node --check scripts/update_csp_hash.mjs
+          node --check scripts/publish_codesandbox.mjs
+          node --check download/sw.js
+
+      - name: Check headless browser binary
+        run: |
+          command -v google-chrome || command -v chromium || command -v chromium-browser || command -v msedge
+
+      - name: Run isolated headless browser security suite
+        run: python -u tests/security_suite.py

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Qtzp+Xg52j/zgIHNZbGX4mADnDCbghdwQlZHGtHV0Zs=' 'self'; style-src 'sha256-YGW5N9ZYAiVtsRMpGS7HLNfncTrS0VaA2TFAOeZKqlE=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bnoQuwPZMALounN+1YWqZARkMZQ+riNN0Ajby7Idf9A=' 'self'; style-src 'sha256-DAsYVN5yYJt20xD7wEJ+qetyM2XicFafl0riMdr9kMg=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#0a0e1f">
@@ -12,7 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="UniDrop">
-<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🛸</text></svg>'>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>
 :root{
   --bg:#0a0e1f; --card:rgba(255,255,255,.055); --card2:rgba(255,255,255,.09);
@@ -160,6 +161,13 @@ footer{color:var(--dim2);font-size:.78rem;text-align:center;line-height:1.7;marg
 .tipslist{margin:6px 0;padding-left:20px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--dim);font-size:.82rem;cursor:pointer}
 .chk input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+.turngrid{display:flex;flex-direction:column;gap:8px}
+.turngrid .note{margin:0}
+.tpreview.once-hidden{filter:blur(6px);user-select:none;letter-spacing:.08em}
+.tpreview.once-live{border:1px solid rgba(246,193,92,.45);color:var(--tx);user-select:none}
+.tpreview.once-wiped{color:var(--dim2);font-style:italic}
+.stagedbox{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(109,141,255,.12);border:1px solid rgba(109,141,255,.35);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.85rem}
+.stagedbox[hidden]{display:none}
 .noscr{text-align:center}
 .framewarn{text-align:center;padding:32px;font-family:system-ui,sans-serif;color:#e9edf8}
 footer a{color:var(--dim)}
@@ -245,6 +253,17 @@ footer a{color:var(--dim)}
       <input type="password" id="e2eePass" class="flexpass" placeholder="Optional extra encryption passphrase (both devices must match)" autocomplete="off">
     </div>
     <label class="chk"><input type="checkbox" id="e2eeRequire"> Require E2EE passphrase (block unencrypted messages, files &amp; unauthenticated rooms)</label>
+    <details id="turnDetails" class="mt10">
+      <summary>🛰️ Custom TURN relay (optional — for strict NAT / corporate Wi-Fi)</summary>
+      <div class="body turngrid">
+        <p class="note">Leave blank for direct STUN peer-to-peer. Add your own <code>turn:</code> or <code>turns:</code> server if direct connections are blocked by a strict firewall.</p>
+        <input type="text" id="turnUrl" placeholder="turn:relay.example.com:3478 or turns:relay.example.com:5349" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <div class="row">
+          <input type="text" id="turnUser" class="flex1" placeholder="TURN username (optional)" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <input type="password" id="turnCred" class="flex1" placeholder="TURN credential / password (optional)" autocomplete="off">
+        </div>
+      </div>
+    </details>
   </section>
 
   <section class="card">
@@ -255,10 +274,19 @@ footer a{color:var(--dim)}
       <p><b>Choose files</b> — or drop them here, or paste with ⌘/Ctrl + V</p>
       <small>Any type · any size · goes straight to the other device, never to a server</small>
     </div>
+    <label class="chk"><input type="checkbox" id="stripExif"> Strip photo EXIF/GPS metadata before sending (JPEG, PNG, WebP)</label>
+    <div id="sharedStageWrap" class="stagedbox" hidden>
+      <span id="sharedStageText"></span>
+      <div class="row">
+        <button class="ghost sm" id="sharedStageClear" type="button">Discard</button>
+        <button class="primary" id="sharedStageSend" type="button">Send staged files</button>
+      </div>
+    </div>
     <div class="row textrow">
       <textarea id="textIn" rows="2" placeholder="…or type / paste text to send"></textarea>
       <button class="primary" id="textSend">Send text</button>
     </div>
+    <label class="chk"><input type="checkbox" id="textOnce"> View-once note (hidden until tapped, no Copy/Share, wipes after reading)</label>
     <div class="row sendto">
       <label for="sendTo">Send to</label>
       <select id="sendTo"><option value="all">All connected devices</option></select>
@@ -357,6 +385,25 @@ const MAX_FILE_BYTES = 2 * 1024 ** 3;
 const ACCEPT_TIMEOUT_MS = 60000, ACK_TIMEOUT_MS = 30000;
 const APP_ID = 'io.unidrop.p2p.v1';
 const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:st.cloudflare.com:3478']}]};
+const TURN_URL_RE = /^turns?:[a-z0-9.\[\]:-]+(?:\?transport=(?:udp|tcp))?$/i;
+function getIceConfig() {
+  const servers = ICE.iceServers.map(s => ({ urls: [...s.urls] }));
+  const raw = ($('#turnUrl') && $('#turnUrl').value || '').trim();
+  if (!raw) return { iceServers: servers };
+  const parts = raw.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+  const valid = parts.filter(u => TURN_URL_RE.test(u));
+  if (!valid.length) {
+    toast('Invalid TURN URL ignored — expected turn:host:port or turns:host:port', 'warn');
+    return { iceServers: servers };
+  }
+  const entry = { urls: valid.length === 1 ? valid[0] : valid };
+  const user = ($('#turnUser') && $('#turnUser').value || '').trim();
+  const cred = ($('#turnCred') && $('#turnCred').value) || '';
+  if (user) entry.username = user;
+  if (cred) entry.credential = cred;
+  servers.push(entry);
+  return { iceServers: servers };
+}
 const TRYSTERO_URLS = ['./vendor/trystero/index.js'];
 
 const fmtBytes = n => {
@@ -795,7 +842,7 @@ function wireChannel(key, pc, dc) {
 }
 async function createInvite() {
   resetManual();
-  const pc = new RTCPeerConnection(ICE);
+  const pc = new RTCPeerConnection(getIceConfig());
   const dc = pc.createDataChannel('ud', { ordered: true });
   const key = 'man:' + uid();
   wireChannel(key, pc, dc);
@@ -814,7 +861,7 @@ async function acceptInvite(code) {
   resetManual();
   const d = decSDP(code);
   if (d.type !== 'offer') throw new Error('That is not an invite code — paste the code from “Create an invite”');
-  const pc = new RTCPeerConnection(ICE);
+  const pc = new RTCPeerConnection(getIceConfig());
   const key = 'man:' + uid();
   pc.ondatachannel = e => wireChannel(key, pc, e.channel);
   await pc.setRemoteDescription(d);
@@ -860,7 +907,7 @@ async function joinRoomCode(raw) {
   blockedPeers.clear();
   roomLocked = false;
   updateRoomLockUI();
-  const roomCfg = { appId: APP_ID, maxReceiveBytes: MAX_FILE_BYTES };
+  const roomCfg = { appId: APP_ID, maxReceiveBytes: MAX_FILE_BYTES, rtcConfig: getIceConfig() };
   if (pass) roomCfg.password = pass;
   const room = mod.joinRoom(roomCfg, code);
   roomHandle = { room, code };
@@ -1119,6 +1166,8 @@ async function onMetaManual(p, m) {
   if (m.kind === 'text') {
     if (m.e2ee) {
       await onIncomingText(p, JSON.stringify({ e2ee: 1, id: m.id, data: m.e2ee }));
+    } else if (m.once) {
+      await onIncomingText(p, JSON.stringify({ once: 1, text: m.text || '' }));
     } else {
       await onIncomingText(p, m.text || '');
     }
@@ -1166,7 +1215,7 @@ async function onIncomingText(p, rawText) {
     toast('🔒 Blocked unencrypted message from ' + p.name + ' (Require E2EE is enabled)', 'warn');
     return;
   }
-  let text = rawText;
+  let text = rawText, once = false;
   if (isEnc) {
     try {
       const env = JSON.parse(rawText);
@@ -1174,15 +1223,23 @@ async function onIncomingText(p, rawText) {
       if (!key) { toast('🔒 Encrypted message from ' + p.name + ' — enter matching E2EE passphrase', 'warn'); return; }
       const dec = await e2eeDecryptJson(key, env.data, 'text:' + env.id);
       text = dec.text || '';
+      once = !!dec.once;
     } catch (e) {
       toast('🔒 Cannot decrypt message from ' + p.name + ' — wrong E2EE passphrase', 'error');
       return;
     }
+  } else if (typeof rawText === 'string' && rawText.startsWith('{"once":1,')) {
+    try {
+      const env = JSON.parse(rawText);
+      if (env && env.once === 1 && typeof env.text === 'string') { text = env.text; once = true; }
+    } catch (e) {}
   }
   if (!text) return;
-  received.push({ kind: 'text', text, from: p.name, when: new Date() });
-  addTextRow(p, text);
-  toast('💬 Text from ' + p.name, 'success');
+  let rowCleanup = null;
+  received.push(once ? { kind: 'text', once: true, from: p.name, when: new Date(), cleanup: () => { if (rowCleanup) rowCleanup(); } }
+    : { kind: 'text', text, from: p.name, when: new Date() });
+  rowCleanup = addTextRow(p, text, once);
+  toast((once ? '🔥 View-once note from ' : '💬 Text from ') + p.name, 'success');
 }
 
 /* ---------- transfer rows UI ---------- */
@@ -1224,23 +1281,64 @@ function addIncomingRow(p, meta) {
   checkEmpty();
   return row;
 }
-function addTextRow(p, text) {
-  const row = rowShell($('#inList'), '💬', text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'from ' + p.emoji + ' ' + p.name, '✓ received');
+function addTextRow(p, text, once = false) {
+  if (!once) {
+    const row = rowShell($('#inList'), '💬', text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'from ' + p.emoji + ' ' + p.name, '✓ received');
+    const pre = document.createElement('div');
+    pre.className = 'tpreview';
+    pre.textContent = text;
+    row.li.querySelector('.tmain').insertBefore(pre, row.li.querySelector('.bar'));
+    row.li.querySelector('.bar').remove();
+    const mk = (label, fn) => { const b = document.createElement('button'); b.className = 'ghost sm'; b.textContent = label; b.onclick = fn; row.acts.appendChild(b); };
+    mk('⧉ Copy', () => copyText(text).then(ok => toast(ok ? 'Copied' : 'Copy failed', ok ? 'success' : 'error')));
+    if (navigator.share) mk('↗ Share', () => navigator.share({ text }).catch(() => {}));
+    checkEmpty();
+    return null;
+  }
+  let secret = text, revealed = false, wiped = false, wipeTimer = null;
+  const row = rowShell($('#inList'), '🔥', 'View-once secret note', 'from ' + p.emoji + ' ' + p.name, 'Hidden — tap Reveal once to read');
   const pre = document.createElement('div');
-  pre.className = 'tpreview';
-  pre.textContent = text;
+  pre.className = 'tpreview once-hidden';
+  pre.textContent = '•••••••••••••••••••• (hidden view-once note)';
   row.li.querySelector('.tmain').insertBefore(pre, row.li.querySelector('.bar'));
   row.li.querySelector('.bar').remove();
-  const mk = (label, fn) => { const b = document.createElement('button'); b.className = 'ghost sm'; b.textContent = label; b.onclick = fn; row.acts.appendChild(b); };
-  mk('⧉ Copy', () => copyText(text).then(ok => toast(ok ? 'Copied' : 'Copy failed', ok ? 'success' : 'error')));
-  if (navigator.share) mk('↗ Share', () => navigator.share({ text }).catch(() => {}));
+  const btn = document.createElement('button');
+  btn.className = 'ghost sm';
+  btn.textContent = '👁 Reveal once';
+  const wipe = () => {
+    if (wiped) return;
+    wiped = true;
+    if (wipeTimer) { clearTimeout(wipeTimer); wipeTimer = null; }
+    secret = null;
+    pre.textContent = '[Wiped — view-once note destroyed]';
+    pre.classList.remove('once-hidden', 'once-live');
+    pre.classList.add('once-wiped');
+    btn.remove();
+    row.setState('✓ Wiped after reading');
+  };
+  btn.onclick = () => {
+    if (wiped) return;
+    if (!revealed) {
+      revealed = true;
+      pre.textContent = secret || '';
+      secret = null;
+      pre.classList.remove('once-hidden');
+      pre.classList.add('once-live');
+      btn.textContent = '🔥 Hide & wipe';
+      row.setState('Visible — tap Hide & wipe when done (auto-wipes in 30s)');
+      wipeTimer = setTimeout(wipe, 30000);
+    } else {
+      wipe();
+    }
+  };
+  row.acts.appendChild(btn);
   checkEmpty();
-  return row;
+  return wipe;
 }
 function addOutRow(job, p) {
   const isText = job.kind === 'text';
-  const row = rowShell($('#outList'), isText ? '💬' : iconFor(job.file.name, job.file.type),
-    isText ? job.text.slice(0, 60) + (job.text.length > 60 ? '…' : '') : job.file.name,
+  const row = rowShell($('#outList'), isText ? (job.once ? '🔥' : '💬') : iconFor(job.file.name, job.file.type),
+    isText ? (job.once ? 'View-once secret note' : job.text.slice(0, 60) + (job.text.length > 60 ? '…' : '')) : job.file.name,
     '→ ' + p.emoji + ' ' + p.name, isText ? 'sending…' : fmtBytes(job.file.size) + ' · sending…');
   job.row = row;
   const xbtn = document.createElement('button');
@@ -1391,14 +1489,17 @@ async function runJob(p, job) {
   const e2eeKey = await getE2eeKey(pass, e2eeContextOf(p));
   if (pass && !e2eeKey) throw new Error('E2EE passphrase requires HTTPS or localhost (WebCrypto unavailable)');
   if (job.kind === 'text') {
+    const wireOnce = !!job.once;
     if (e2eeKey) {
-      const enc = await e2eeEncryptJson(e2eeKey, { text: job.text }, 'text:' + job.id);
+      const payloadObj = wireOnce ? { text: job.text, once: true } : { text: job.text };
+      const enc = await e2eeEncryptJson(e2eeKey, payloadObj, 'text:' + job.id);
       if (p.transport.kind === 'room') await roomHandle.acts.textAct.send(JSON.stringify({ e2ee: 1, id: job.id, data: enc }), { target: p.key.slice(5) });
       else safeCtrl(p, { t: 'meta', id: job.id, kind: 'text', e2ee: enc });
     } else {
-      if (p.transport.kind === 'room') await roomHandle.acts.textAct.send(job.text, { target: p.key.slice(5) });
-      else safeCtrl(p, { t: 'meta', id: job.id, kind: 'text', text: job.text });
+      if (p.transport.kind === 'room') await roomHandle.acts.textAct.send(wireOnce ? JSON.stringify({ once: 1, text: job.text }) : job.text, { target: p.key.slice(5) });
+      else safeCtrl(p, { t: 'meta', id: job.id, kind: 'text', text: job.text, once: wireOnce });
     }
+    if (wireOnce) job.text = '';
     markOutDone(job, '✓ Sent');
     return;
   }
@@ -1666,32 +1767,76 @@ $('#invAcceptReply').onclick = async () => {
   catch (e) { toast(e.message || 'Invalid reply code', 'error'); }
 };
 
-function sendFiles(files) {
+const EXIF_STRIP_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_EXIF_STRIP_BYTES = 32 * 1024 * 1024;
+function targetImageMime(file) {
+  const m = String(file.type || '').split(';')[0].trim().toLowerCase();
+  if (EXIF_STRIP_MIMES.has(m)) return m;
+  const n = String(file.name || '').toLowerCase();
+  if (/\.jpe?g$/.test(n)) return 'image/jpeg';
+  if (/\.png$/.test(n)) return 'image/png';
+  if (/\.webp$/.test(n)) return 'image/webp';
+  return '';
+}
+async function stripImageMetadata(file) {
+  const outMime = targetImageMime(file);
+  if (!outMime) return file;
+  if (file.size > MAX_EXIF_STRIP_BYTES) {
+    toast('Skipped EXIF strip for large image “' + file.name + '” (> 32 MB)', 'warn');
+    return file;
+  }
+  let bmp = null;
+  try {
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) { bmp = await createImageBitmap(file); }
+    const w = bmp.width, h = bmp.height;
+    if (!w || !h || w > 16384 || h > 16384) throw new Error('invalid image dimensions');
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no 2d context');
+    ctx.drawImage(bmp, 0, 0);
+    const blob = await new Promise(res => canvas.toBlob(res, outMime, outMime === 'image/png' ? undefined : 0.92));
+    if (!blob || !blob.size) throw new Error('re-encode failed');
+    return new File([blob], file.name, { type: blob.type || outMime, lastModified: 0 });
+  } catch (e) {
+    toast('Could not strip EXIF from “' + file.name + '” — sending original', 'warn');
+    return file;
+  } finally {
+    if (bmp && typeof bmp.close === 'function') bmp.close();
+  }
+}
+async function sendFiles(files) {
   const targets = resolveTargets();
   if (!targets.length) { toast('Connect a device first — pair above', 'warn'); return; }
   files = [...files].filter(f => f && (f.size >= 0));
   if (!files.length) return;
-  for (const f of files) for (const t of targets) enqueue(t, { kind: 'file', file: f, ac: new AbortController() });
-  toast('Queued ' + files.length + ' file' + (files.length > 1 ? 's' : '') + ' → ' + targets.length + ' device' + (targets.length > 1 ? 's' : ''));
+  const doStrip = !!($('#stripExif') && $('#stripExif').checked);
+  const prepared = [];
+  for (const f of files) prepared.push(doStrip ? await stripImageMetadata(f) : f);
+  for (const f of prepared) for (const t of targets) enqueue(t, { kind: 'file', file: f, ac: new AbortController() });
+  toast((doStrip ? 'Stripped EXIF where applicable & queued ' : 'Queued ') + prepared.length + ' file' + (prepared.length > 1 ? 's' : '') + ' → ' + targets.length + ' device' + (targets.length > 1 ? 's' : ''));
 }
 $('#drop').onclick = () => $('#fileInput').click();
 $('#drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#fileInput').click(); } };
-$('#fileInput').onchange = e => { sendFiles(e.target.files); e.target.value = ''; };
+$('#fileInput').onchange = e => { void sendFiles(e.target.files); e.target.value = ''; };
 for (const ev of ['dragover', 'dragenter']) $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('drag'); });
 for (const ev of ['dragleave', 'drop']) $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('drag'); });
-$('#drop').addEventListener('drop', e => sendFiles(e.dataTransfer.files));
+$('#drop').addEventListener('drop', e => { void sendFiles(e.dataTransfer.files); });
 document.addEventListener('paste', e => {
   const tag = (document.activeElement && document.activeElement.tagName) || '';
   if (tag === 'TEXTAREA' || tag === 'INPUT') return;
   const files = [...((e.clipboardData && e.clipboardData.files) || [])];
-  if (files.length) { e.preventDefault(); sendFiles(files); }
+  if (files.length) { e.preventDefault(); void sendFiles(files); }
 });
 $('#textSend').onclick = () => {
   const text = $('#textIn').value.trim();
   if (!text) { toast('Type some text first', 'warn'); return; }
   const targets = resolveTargets();
   if (!targets.length) { toast('Connect a device first — pair above', 'warn'); return; }
-  for (const t of targets) enqueue(t, { kind: 'text', text });
+  const once = !!($('#textOnce') && $('#textOnce').checked);
+  for (const t of targets) enqueue(t, { kind: 'text', text, once });
   $('#textIn').value = '';
 };
 function revokeAllReceivedUrls() {
@@ -1746,6 +1891,62 @@ function confirmRoomJoin(rawCode) {
   }
   if (r) confirmRoomJoin(r);
 }
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+}
+let stagedSharedFiles = [];
+function clearSharedStage() {
+  stagedSharedFiles = [];
+  if ($('#sharedStageWrap')) $('#sharedStageWrap').hidden = true;
+}
+if ($('#sharedStageClear')) $('#sharedStageClear').onclick = () => { clearSharedStage(); toast('Staged shared files discarded'); };
+if ($('#sharedStageSend')) $('#sharedStageSend').onclick = async () => {
+  if (!stagedSharedFiles.length) return;
+  if (!resolveTargets().length) { toast('Connect a device first — pair above', 'warn'); return; }
+  const files = stagedSharedFiles.slice();
+  clearSharedStage();
+  await sendFiles(files);
+};
+async function consumeSharedTargetPayload() {
+  if (URL_PARAMS.get('shared') !== '1' || typeof caches === 'undefined') return;
+  try {
+    const cache = await caches.open('unidrop-share-v1');
+    const shareBase = new URL('./', location.href).href;
+    const res = await cache.match(new URL('__share-payload.json', shareBase).href);
+    if (!res) return;
+    const data = await res.json();
+    const loadedFiles = [];
+    if (Array.isArray(data && data.files)) {
+      for (const fm of data.files) {
+        if (!fm || typeof fm.key !== 'string') continue;
+        const fres = await cache.match(fm.key);
+        if (!fres) continue;
+        const blob = await fres.blob();
+        const safeName = sanitizeFilename(fm.name || 'shared');
+        loadedFiles.push(new File([blob], safeName, { type: safeBlobMime(fm.type || '', safeName) }));
+      }
+    }
+    await caches.delete('unidrop-share-v1');
+    if (typeof data.text === 'string' && data.text.trim()) {
+      $('#textIn').value = $('#textIn').value ? ($('#textIn').value + '\n' + data.text) : data.text;
+    }
+    if (loadedFiles.length) {
+      stagedSharedFiles = loadedFiles;
+      $('#sharedStageText').textContent = '📥 ' + loadedFiles.length + ' shared file' + (loadedFiles.length > 1 ? 's' : '') + ' staged (' + loadedFiles.map(f => f.name).slice(0, 3).join(', ') + (loadedFiles.length > 3 ? ', …' : '') + ') — pair a device to send';
+      $('#sharedStageWrap').hidden = false;
+    }
+    if ((data && data.text && data.text.trim()) || loadedFiles.length) {
+      toast('📥 Loaded shared content — pair a device and confirm Send', 'success');
+    }
+  } catch (e) {
+    try { await caches.delete('unidrop-share-v1'); } catch (e2) {}
+  } finally {
+    if (/^https?:$/.test(location.protocol)) {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    }
+  }
+}
+void consumeSharedTargetPayload();
 /*END*/
 </script>
 </body>

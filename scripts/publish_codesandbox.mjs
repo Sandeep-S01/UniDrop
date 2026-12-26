@@ -1,23 +1,33 @@
 // Publish UniDrop to CodeSandbox via the no-auth "define" API.
-// Creates a public static sandbox containing the app; preview URL: https://<id>.csb.app/
+// Creates a public static sandbox containing the full offline app + vendored dependencies.
 // Usage: node publish_codesandbox.mjs
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const APP = fileURLToPath(new URL("../download/unidrop.html", import.meta.url));
-const html = readFileSync(APP, "utf8");
+const DOWNLOAD_DIR = fileURLToPath(new URL("../download", import.meta.url));
 
-// Static template: index.html at the root, no package.json -> CSB "static" sandbox.
-const payload = {
-  files: {
-    "index.html": { content: html },
-  },
-};
+function collectFiles(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) collectFiles(full, out);
+    else if (entry.isFile()) out.push(full);
+  }
+  return out;
+}
+
+const files = {};
+for (const full of collectFiles(DOWNLOAD_DIR)) {
+  const rel = relative(DOWNLOAD_DIR, full).replace(/\\/g, "/");
+  if (rel === "README.md") continue;
+  const target = rel === "unidrop.html" ? "index.html" : rel;
+  files[target] = { content: readFileSync(full, "utf8") };
+}
 
 const res = await fetch("https://codesandbox.io/api/v1/sandboxes/define?json=1", {
   method: "POST",
   headers: { "Content-Type": "application/json", "User-Agent": "UniDropDeploy/1.0" },
-  body: JSON.stringify(payload),
+  body: JSON.stringify({ files }),
 });
 
 console.log("HTTP", res.status);

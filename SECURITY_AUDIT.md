@@ -279,7 +279,9 @@ UniDrop's UI promises *"Peer-to-peer and encrypted end-to-end (DTLS)"*, *"only t
 | `UNIDROP-009` / `UNIDROP-010` (PRNG, Cancel Bug, `blob:` URLs, Debug Hook) | **FIXED** | Eliminated `Math.random()`, removed `window.__uni`, fixed per-job cancel state, added `#meReset` and `#clearTransfers`/`✕ Dismiss` `URL.revokeObjectURL` + OPFS cleanup, fixed `scripts/publish_codesandbox.mjs` path; verified by `test_02` & `test_08`. |
 | `UNIDROP-011` (`trystero@0.27.0` Audit) | **RESOLVED** | Inspected `@trystero-p2p/nostr` & `@trystero-p2p/core`: verified 30 `wss://` Nostr relays, Schnorr event signing, P-256 DTLS-bound identity handshake, PBKDF2 600k `password` auth, and pre-buffer `maxReceiveBytes` limits; zero `fetch`/`eval`. |
 
-### Remaining Operational & Environmental Items
-* **Deployment:** Changes are local until committed/pushed and deployed to a static host enforcing `download/_headers` (the older `https://s69k7x.csb.app/` preview does not contain these fixes).
+### Additional Hardening, Reliability & Deployment Controls
+* **CI & Hosting:** Added GitHub Actions security regression suite (`.github/workflows/security.yml`) and static deployment to GitHub Pages (`.github/workflows/pages.yml`), plus updated `scripts/publish_codesandbox.mjs` to bundle all files in `download/`.
+* **Strict-NAT TURN Relay:** Added optional user-supplied `turn:` / `turns:` relay fields in Card 1 (validated strictly via scheme/host regex, kept in memory only, STUN-only default when blank).
+* **Privacy Helpers:** Added optional client-side image EXIF/GPS stripping (`#stripExif`, canvas re-encode before send) and View-once secret notes (`#textOnce`, blurred/hidden until tapped once, Copy/Share disabled, auto-wiped on close).
+* **PWA & OS Share Target:** Added `download/manifest.webmanifest`, `download/icon.svg`, and same-origin `download/sw.js` handling `POST ?share-target=1` transiently via Cache API without auto-sending, under `manifest-src 'self'; worker-src 'self';` CSP (`test_13_turn_exif_viewonce_and_pwa_csp`).
 * **Room-mode E2EE >128 MiB:** `sendFileRoom` rejects E2EE files above `128 MiB` (`trystero` single-buffer `fileAct`); use Manual Invite mode for streaming E2EE up to `2 GiB`.
-* **STUN / NAT:** `ICE` uses STUN only (reveals IPs to STUN/peers; no TURN fallback on strict firewalls).

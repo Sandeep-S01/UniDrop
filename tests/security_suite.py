@@ -3,6 +3,7 @@ import hashlib
 import http.server
 import json
 import os
+import shutil
 import socket
 import socketserver
 import struct
@@ -19,6 +20,10 @@ EDGE_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Edge\Application\msedge.exe",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/snap/bin/chromium",
 ]
 
 
@@ -26,6 +31,10 @@ def find_browser() -> str:
     for p in EDGE_CANDIDATES:
         if os.path.exists(p):
             return p
+    for name in ("google-chrome", "chromium", "chromium-browser", "msedge", "chrome"):
+        found = shutil.which(name)
+        if found:
+            return found
     raise RuntimeError("No Chromium/Edge binary found for headless tests")
 
 
@@ -692,6 +701,7 @@ def test_07_file_bounds_mismatch_and_filename_sanitization(h: LocalHarness):
       let dc = null;
       peer.ondatachannel = ev => {
         dc = ev.channel;
+        dc.binaryType = 'arraybuffer';
         dc.onmessage = m => { if (typeof m.data === 'string') ctrlReceived.push(JSON.parse(m.data)); };
       };
       await peer.setRemoteDescription(JSON.parse(atob(document.getElementById('invOffer').value)));
@@ -762,6 +772,7 @@ def test_08_cancel_bug_blob_revoke_and_csprng(h: LocalHarness):
       let dc = null, sawDone = false;
       peer.ondatachannel = ev => {
         dc = ev.channel;
+        dc.binaryType = 'arraybuffer';
         dc.onmessage = m => {
           if (typeof m.data === 'string') {
             const msg = JSON.parse(m.data);
@@ -981,6 +992,7 @@ def test_11_e2ee_downgrade_lock_and_room_e2ee(h: LocalHarness):
       let dc = null;
       peer.ondatachannel = ev => {
         dc = ev.channel;
+        dc.binaryType = 'arraybuffer';
         dc.onmessage = m => { if (typeof m.data === 'string') ctrl.push(JSON.parse(m.data)); };
       };
       await peer.setRemoteDescription(JSON.parse(atob(document.getElementById('invOffer').value)));
@@ -1171,6 +1183,231 @@ def test_12_streaming_sha256_and_opfs_sink(h: LocalHarness):
     assert res["leftover"] == [], f"OPFS temp file leaked after failed transfer: {res['leftover']}"
 
 
+def test_13_turn_exif_viewonce_and_pwa_csp(h: LocalHarness):
+    """TURN config validation, EXIF/GPS metadata stripping, View-once notes, and PWA/share_target under strict CSP."""
+    html_src = (ROOT / "download" / "unidrop.html").read_text(encoding="utf-8")
+    hdr_src = (ROOT / "download" / "_headers").read_text(encoding="utf-8")
+    manifest = json.loads((ROOT / "download" / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert (ROOT / "download" / "sw.js").exists(), "Missing download/sw.js"
+    assert (ROOT / "download" / "icon.svg").exists(), "Missing download/icon.svg"
+    assert manifest.get("share_target", {}).get("method") == "POST", f"Invalid share_target: {manifest}"
+    for src in (html_src, hdr_src):
+        assert "manifest-src 'self'" in src and "worker-src 'self'" in src, "Missing manifest-src/worker-src CSP directives"
+
+    h.navigate_and_wait(f"http://127.0.0.1:{h.port}/download/unidrop.html")
+
+    # 1. Verify custom TURN ICE config validation without passing unsafe schemes
+    turn_res = h.ws.eval_js("""(async () => {
+      const OrigPC = window.RTCPeerConnection;
+      const captured = [];
+      window.RTCPeerConnection = function(cfg) {
+        captured.push(cfg);
+        return new OrigPC(cfg);
+      };
+      try {
+        document.getElementById('tabInvite').click();
+        document.getElementById('turnUrl').value = 'javascript:alert(1)';
+        document.getElementById('invCreate').click();
+        for (let i = 0; i < 60 && (captured.length < 1 || document.getElementById('invCreate').disabled); i++) await new Promise(r => setTimeout(r, 100));
+
+        document.getElementById('turnUrl').value = 'turn:relay.example.com:3478?transport=udp';
+        document.getElementById('turnUser').value = 'alice';
+        document.getElementById('turnCred').value = 's3cret';
+        document.getElementById('invCreate').click();
+        for (let i = 0; i < 60 && (captured.length < 2 || document.getElementById('invCreate').disabled); i++) await new Promise(r => setTimeout(r, 100));
+
+        document.getElementById('turnUrl').value = '';
+        document.getElementById('turnUser').value = '';
+        document.getElementById('turnCred').value = '';
+        return captured;
+      } finally {
+        window.RTCPeerConnection = OrigPC;
+      }
+    })()""")
+    assert len(turn_res) >= 2, f"Expected captured RTCPeerConnection configs: {turn_res}"
+    first_urls = [str(s.get("urls")) for s in turn_res[0].get("iceServers", [])]
+    assert not any("javascript:" in u for u in first_urls), f"Unsafe TURN scheme accepted: {first_urls}"
+    second_servers = turn_res[1].get("iceServers", [])
+    turn_entry = next((s for s in second_servers if s.get("urls") == "turn:relay.example.com:3478?transport=udp"), None)
+    assert turn_entry and turn_entry.get("username") == "alice" and turn_entry.get("credential") == "s3cret", (
+        f"Custom TURN config missing in RTCPeerConnection: {second_servers}"
+    )
+
+    # 2. Verify EXIF stripping before send + View-once secret note sender/receiver flow
+    h.navigate_and_wait(f"http://127.0.0.1:{h.port}/download/unidrop.html")
+    flow_res = h.ws.eval_js("""(async () => {
+      // Connect app A to an in-tab peer B via Manual Invite
+      document.getElementById('tabInvite').click();
+      document.getElementById('invCreate').click();
+      for (let i = 0; i < 60 && !document.getElementById('invOffer').value; i++) await new Promise(r => setTimeout(r, 100));
+
+      const peer = new RTCPeerConnection();
+      let dc = null;
+      const rxCtrls = [];
+      let rxFileMeta = null;
+      const rxChunks = [];
+      let rxDone = false;
+
+      peer.ondatachannel = ev => {
+        dc = ev.channel;
+        dc.binaryType = 'arraybuffer';
+        dc.onmessage = m => {
+          if (typeof m.data === 'string') {
+            const o = JSON.parse(m.data);
+            rxCtrls.push(o);
+            if (o.t === 'meta' && o.kind === 'file') {
+              rxFileMeta = o;
+              dc.send(JSON.stringify({ t: 'accept', id: o.id }));
+            } else if (o.t === 'done' && rxFileMeta && o.id === rxFileMeta.id) {
+              rxDone = true;
+              dc.send(JSON.stringify({ t: 'recv-done', id: o.id }));
+            }
+          } else {
+            rxChunks.push(new Uint8Array(m.data));
+          }
+        };
+      };
+      await peer.setRemoteDescription(JSON.parse(atob(document.getElementById('invOffer').value)));
+      await peer.setLocalDescription(await peer.createAnswer());
+      await new Promise(r => { if (peer.iceGatheringState === 'complete') return r(); peer.onicegatheringstatechange = () => peer.iceGatheringState === 'complete' && r(); setTimeout(r, 1500); });
+      document.getElementById('invReplyIn').value = btoa(JSON.stringify({ type: peer.localDescription.type, sdp: peer.localDescription.sdp }));
+      document.getElementById('invAcceptReply').click();
+      for (let i = 0; i < 50 && (!dc || dc.readyState !== 'open'); i++) await new Promise(r => setTimeout(r, 100));
+      for (let i = 0; i < 30 && !document.querySelector('#peerChips span'); i++) await new Promise(r => setTimeout(r, 100));
+
+      // Part A: Build valid JPEG and splice synthetic APP1 EXIF GPS marker right after SOI (FF D8)
+      const cvs = document.createElement('canvas');
+      cvs.width = 8; cvs.height = 8;
+      const ctx = cvs.getContext('2d');
+      ctx.fillStyle = '#336699';
+      ctx.fillRect(0, 0, 8, 8);
+      const baseBlob = await new Promise(r => cvs.toBlob(r, 'image/jpeg', 0.9));
+      const baseU8 = new Uint8Array(await baseBlob.arrayBuffer());
+      const exifPayload = new TextEncoder().encode('Exif\\0\\0MM\\0*GPS_SECRET_COORD=12.3456');
+      const segLen = exifPayload.length + 2;
+      const app1 = new Uint8Array(2 + segLen);
+      app1[0] = 0xFF; app1[1] = 0xE1;
+      app1[2] = (segLen >> 8) & 0xFF; app1[3] = segLen & 0xFF;
+      app1.set(exifPayload, 4);
+      const tainted = new Uint8Array(baseU8.length + app1.length);
+      tainted.set(baseU8.slice(0, 2), 0);
+      tainted.set(app1, 2);
+      tainted.set(baseU8.slice(2), 2 + app1.length);
+
+      document.getElementById('stripExif').checked = true;
+      const dt = new DataTransfer();
+      dt.items.add(new File([tainted], 'gps-photo.jpg', { type: 'image/jpeg' }));
+      const fi = document.getElementById('fileInput');
+      fi.files = dt.files;
+      fi.dispatchEvent(new Event('change'));
+      for (let i = 0; i < 80 && !rxDone; i++) await new Promise(r => setTimeout(r, 100));
+
+      const totalRx = rxChunks.reduce((s, c) => s + c.length, 0);
+      const outJpeg = new Uint8Array(totalRx);
+      let off = 0;
+      for (const c of rxChunks) { outJpeg.set(c, off); off += c.length; }
+      const outStr = new TextDecoder('latin1').decode(outJpeg);
+      let hasApp1 = false;
+      for (let i = 0; i < outJpeg.length - 1; i++) {
+        if (outJpeg[i] === 0xFF && outJpeg[i + 1] === 0xE1) { hasApp1 = true; break; }
+      }
+
+      // Part B: View-once outgoing note redaction & wire once flag
+      document.getElementById('textOnce').checked = true;
+      document.getElementById('textIn').value = 'TOP_SECRET_OTP_8492';
+      document.getElementById('textSend').click();
+      for (let i = 0; i < 30 && !rxCtrls.some(o => o.kind === 'text'); i++) await new Promise(r => setTimeout(r, 50));
+      const sentTextMeta = rxCtrls.find(o => o.kind === 'text');
+      const outListText = document.getElementById('outList').textContent;
+
+      // Part C: View-once incoming note hidden/reveal/wipe lifecycle
+      dc.send(JSON.stringify({ t: 'meta', id: 'vo_in1', kind: 'text', text: 'BURN_AFTER_READ_42', once: true }));
+      for (let i = 0; i < 30 && !document.querySelector('#inList .trow .once-hidden'); i++) await new Promise(r => setTimeout(r, 50));
+      const row = document.querySelector('#inList .trow');
+      const beforeRevealText = row.textContent;
+      const beforeButtons = [...row.querySelectorAll('.acts button')].map(b => b.textContent);
+      row.querySelector('.acts button').click();
+      const revealedText = row.textContent;
+      const revealBtnLabel = row.querySelector('.acts button').textContent;
+      row.querySelector('.acts button').click();
+      const wipedText = row.textContent;
+      const afterButtons = [...row.querySelectorAll('.acts button')].map(b => b.textContent);
+
+      return {
+        rxDone,
+        peerCount: document.querySelectorAll('#peerChips span').length,
+        rxCtrlTypes: rxCtrls.map(o => o.t + ':' + (o.kind || '')),
+        isJpegHeader: outJpeg[0] === 0xFF && outJpeg[1] === 0xD8,
+        hasExifString: outStr.includes('GPS_SECRET_COORD=12.3456'),
+        hasApp1,
+        sentTextMeta: sentTextMeta || null,
+        outListText,
+        beforeRevealText,
+        beforeButtons,
+        revealedText,
+        revealBtnLabel,
+        wipedText,
+        afterButtons
+      };
+    })()""")
+    assert flow_res["rxDone"] is True, f"File roundtrip did not finish: {flow_res}"
+    assert flow_res["isJpegHeader"] is True, f"EXIF strip corrupted JPEG header: {flow_res}"
+    assert flow_res["hasExifString"] is False and flow_res["hasApp1"] is False, f"EXIF metadata leaked: {flow_res}"
+    assert flow_res["sentTextMeta"] and flow_res["sentTextMeta"].get("once") is True and flow_res["sentTextMeta"].get("text") == "TOP_SECRET_OTP_8492", (
+        f"Outgoing view-once note missing or invalid: {flow_res}"
+    )
+    assert "TOP_SECRET_OTP_8492" not in flow_res["outListText"], "Outgoing view-once note leaked in #outList"
+    assert "BURN_AFTER_READ_42" not in flow_res["beforeRevealText"], "View-once secret visible before reveal"
+    assert flow_res["beforeButtons"] == ["👁 Reveal once"], f"Unexpected view-once buttons (Copy/Share must be absent): {flow_res['beforeButtons']}"
+    assert "BURN_AFTER_READ_42" in flow_res["revealedText"], "View-once note did not reveal on click"
+    assert flow_res["revealBtnLabel"] == "🔥 Hide & wipe"
+    assert "BURN_AFTER_READ_42" not in flow_res["wipedText"] and flow_res["afterButtons"] == [], "View-once note was not wiped cleanly"
+
+    # 3. Verify PWA Service Worker share_target + strict CSP (zero violations)
+    h.navigate_and_wait(f"http://127.0.0.1:{h.port}/download/unidrop.html")
+    sw_prep = h.ws.eval_js("""(async () => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', e => window.__cspViolations.push(e.violatedDirective + ':' + e.blockedURI));
+      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(res => {
+          navigator.serviceWorker.addEventListener('controllerchange', res, { once: true });
+          setTimeout(res, 2500);
+        });
+      }
+      const fd = new FormData();
+      fd.set('title', 'Shared Title');
+      fd.set('text', 'Shared from OS sheet');
+      fd.append('files', new File(['hello-share'], 'os-photo.jpg', { type: 'image/jpeg' }));
+      const postRes = await fetch('./unidrop.html?share-target=1', { method: 'POST', body: fd, redirect: 'manual' });
+      return {
+        hasController: !!navigator.serviceWorker.controller,
+        swScript: (reg.active && reg.active.scriptURL) || '',
+        postType: postRes.type,
+        violations: window.__cspViolations
+      };
+    })()""")
+    assert sw_prep["swScript"].endswith("/download/sw.js"), f"Service Worker failed to register: {sw_prep}"
+    assert sw_prep["hasController"] is True, f"Service Worker did not claim client: {sw_prep}"
+    assert sw_prep["postType"] == "opaqueredirect", f"SW did not intercept POST ?share-target=1: {sw_prep}"
+    assert sw_prep["violations"] == [], f"CSP violation during SW registration/share POST: {sw_prep}"
+
+    h.navigate_and_wait(f"http://127.0.0.1:{h.port}/download/unidrop.html?shared=1")
+    time.sleep(0.3)
+    shared_res = h.ws.eval_js("""(async () => ({
+      textVal: document.getElementById('textIn').value,
+      stageHidden: document.getElementById('sharedStageWrap').hidden,
+      stageText: document.getElementById('sharedStageText').textContent,
+      cacheStillExists: await caches.has('unidrop-share-v1'),
+      urlSearch: location.search
+    }))()""")
+    assert "Shared Title" in shared_res["textVal"] and "Shared from OS sheet" in shared_res["textVal"], f"Shared text missing: {shared_res}"
+    assert shared_res["stageHidden"] is False and "os-photo.jpg" in shared_res["stageText"], f"Shared file not staged: {shared_res}"
+    assert shared_res["cacheStillExists"] is False, f"Transient share cache not deleted after consumption: {shared_res}"
+    assert shared_res["urlSearch"] == "", f"?shared=1 query not stripped cleanly: {shared_res}"
+
+
 TESTS = [
     ("test_01_no_peer_xss", test_01_no_peer_xss),
     ("test_02_no_iframe_control_or_debug_hooks", test_02_no_iframe_control_or_debug_hooks),
@@ -1184,6 +1421,7 @@ TESTS = [
     ("test_10_local_vendored_trystero_and_strict_csp", test_10_local_vendored_trystero_and_strict_csp),
     ("test_11_e2ee_downgrade_lock_and_room_e2ee", test_11_e2ee_downgrade_lock_and_room_e2ee),
     ("test_12_streaming_sha256_and_opfs_sink", test_12_streaming_sha256_and_opfs_sink),
+    ("test_13_turn_exif_viewonce_and_pwa_csp", test_13_turn_exif_viewonce_and_pwa_csp),
 ]
 
 
