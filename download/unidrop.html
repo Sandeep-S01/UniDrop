@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KwO7dGv4NR/f7vKwSe8E/19cUacnemgI0nIMAkkziDo=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ioTUUha0r/TyZoiOAdYHrD2718PUmQe+Tbrk+lmsM60=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#2D3FE0">
@@ -1354,7 +1354,15 @@ const CHUNK = 64 * 1024, ACK_EVERY = 48, WINDOW = 128;
 const MAX_FILE_BYTES = 2 * 1024 ** 3;
 const ACCEPT_TIMEOUT_MS = 60000, ACK_TIMEOUT_MS = 30000;
 const APP_ID = 'io.unidrop.p2p.v1';
-const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:st.cloudflare.com:3478']}]};
+const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
+const RELIABLE_RELAYS = [
+  'wss://nostr-01.yakihonne.com',
+  'wss://fanfares.nostr1.com',
+  'wss://nostr.azzamo.net',
+  'wss://relay.mostro.network',
+  'wss://relay.notoshi.win',
+  'wss://nostr.sathoarder.com'
+];
 const TURN_URL_RE = /^turns?:[a-z0-9.\[\]:-]+(?:\?transport=(?:udp|tcp))?$/i;
 
 function getIceConfig() {
@@ -1566,6 +1574,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     e.preventDefault();
     if (openEl === $('#promptWrap')) $('#promptDecline').click();
+    else if (openEl === $('#privacyModal')) closePrivacyAndSync();
     else closeModal(openEl);
     return;
   }
@@ -1577,12 +1586,26 @@ document.addEventListener('keydown', e => {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 });
+function closePrivacyAndSync() {
+  closeModal($('#privacyModal'));
+  if (roomHandle && !peers.size) {
+    const curPass = $('#e2eePass').value || '';
+    const curTurn = ($('#turnUrl').value || '').trim();
+    if (roomHandle.pass !== curPass || roomHandle.turn !== curTurn) {
+      void joinRoomCode(roomHandle.code, { silent: roomHandle.silent });
+    }
+  }
+}
 for (const m of [$('#offlineModal'), $('#privacyModal'), $('#helpModal')]) {
-  m.addEventListener('click', e => { if (e.target === m) closeModal(m); });
+  m.addEventListener('click', e => {
+    if (e.target !== m) return;
+    if (m === $('#privacyModal')) closePrivacyAndSync();
+    else closeModal(m);
+  });
 }
 $('#btnPrivacy').onclick = () => openModal($('#privacyModal'), $('#btnPrivacy'));
-$('#privClose').onclick = () => closeModal($('#privacyModal'));
-$('#privDone').onclick = () => closeModal($('#privacyModal'));
+$('#privClose').onclick = closePrivacyAndSync;
+$('#privDone').onclick = closePrivacyAndSync;
 $('#btnHelp').onclick = () => openModal($('#helpModal'), $('#btnHelp'));
 $('#helpClose').onclick = () => closeModal($('#helpModal'));
 $('#offlineClose').onclick = () => closeModal($('#offlineModal'));
@@ -1875,7 +1898,7 @@ function renderPeers() {
   } else {
     manualPairOpen = false;
     $('#peerTitle').textContent = 'No device yet';
-    setStatus(roomHandle ? 'searching' : '', roomHandle ? `Looking for devices in room “${roomHandle.code}”…` : 'Pair one below');
+    setStatus(roomHandle ? 'searching' : '', roomHandle ? (roomHandle.silent ? 'Ready — scan QR or enter code' : `Looking for devices in room “${roomHandle.code}”…`) : 'Pair one below');
     $('#dropTitle').textContent = 'Drop files';
     $('#mobHeadTitle').textContent = 'UniDrop';
     $('#mobHeadSub').textContent = me.name + ', ' + platformLabel(PLATFORM).toLowerCase() + '. Not paired.';
@@ -2103,28 +2126,59 @@ function extractRoomInput(raw) {
 }
 const sanitizeRoom = s => extractRoomInput(s).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
 
-async function joinRoomCode(raw) {
+let roomJoinSeq = 0;
+let autoJoinTimer = null;
+function scheduleAutoRoomJoin(code, delayMs = 150) {
+  if (autoJoinTimer) clearTimeout(autoJoinTimer);
+  autoJoinTimer = setTimeout(() => {
+    autoJoinTimer = null;
+    if (!peers.size) void joinRoomCode(code, { silent: true }).catch(() => {});
+  }, delayMs);
+}
+async function joinRoomCode(raw, opts = {}) {
+  if (autoJoinTimer) { clearTimeout(autoJoinTimer); autoJoinTimer = null; }
   const code = sanitizeRoom(raw);
   if (!code) throw new Error('Enter a room code first');
   if (code.replace(/-/g, '').length < 12) throw new Error('Room code must be at least 12 characters');
   const pass = $('#e2eePass').value;
-  if ($('#e2eeRequire').checked && !pass) throw new Error('Enter the shared passphrase under Privacy and network first');
-  setStatus('searching', 'Connecting…');
+  if ($('#e2eeRequire').checked && !pass) {
+    if (opts && opts.silent) return null;
+    throw new Error('Enter the shared passphrase under Privacy and network first');
+  }
+  const curPass = $('#e2eePass').value || '';
+  const curTurn = ($('#turnUrl').value || '').trim();
+  const mySeq = ++roomJoinSeq;
+  const silent = !!(opts && opts.silent);
+  if (silent && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setStatus('', 'Offline — use Pair offline on same Wi-Fi');
+    return code;
+  }
+  setStatus('searching', silent ? 'Ready — scan QR or enter code' : 'Connecting…');
   const mod = await loadTrystero();
+  if (mySeq !== roomJoinSeq) return null;
   if (roomHandle) {
     try { await roomHandle.room.leave(); } catch (e) {}
     roomHandle = null;
     for (const k of [...peers.keys()]) if (k.startsWith('room:')) peers.delete(k);
     renderPeers();
   }
+  if (mySeq !== roomJoinSeq) return null;
   blockedPeers.clear();
   roomLocked = false;
   updateRoomLockUI();
-  const roomCfg = { appId: APP_ID, maxReceiveBytes: MAX_FILE_BYTES, rtcConfig: getIceConfig() };
+  const roomCfg = {
+    appId: APP_ID,
+    maxReceiveBytes: MAX_FILE_BYTES,
+    rtcConfig: getIceConfig(),
+    relayConfig: { urls: RELIABLE_RELAYS }
+  };
   if (pass) roomCfg.password = pass;
   const room = mod.joinRoom(roomCfg, code);
-  roomHandle = { room, code };
-  room.onError(err => { console.warn('[room]', err && err.code, err && err.message); toast('Room: ' + (err && err.message || 'error'), 'warn'); });
+  roomHandle = { room, code, pass: curPass, turn: curTurn, silent };
+  room.onError(err => {
+    console.warn('[room]', err && err.code, err && err.message);
+    if (!silent) toast('Room: ' + (err && err.message || 'error'), 'warn');
+  });
 
   const acts = {};
   acts.ctrlAct = room.makeAction('ud-ctrl');
@@ -2203,7 +2257,7 @@ async function joinRoomCode(raw) {
   roomHandle.acts = acts;
   room.onUserJoin(({ userId }) => roomUserUp(userId), { replay: true });
   room.onUserLeave(({ userId }) => { if (peers.has('room:' + userId)) removePeer('room:' + userId); });
-  setStatus('searching', `Looking for devices in room “${code}”…`);
+  setStatus('searching', roomHandle.silent ? 'Ready — scan QR or enter code' : `Looking for devices in room “${code}”…`);
   return code;
 }
 function roomUserUp(userId) {
@@ -2881,13 +2935,20 @@ $('#btnAddDevice').onclick = () => {
   $('#btnAddDevice').textContent = manualPairOpen ? 'Back to workspace' : 'Add another device';
 };
 $('#btnDisconnect').onclick = async () => {
+  ++roomJoinSeq;
   if (roomHandle) {
     try { await roomHandle.room.leave(); } catch (e) {}
     roomHandle = null;
   }
+  resetManual();
+  resetManualAnswer();
+  clearManualInputs();
   for (const k of [...peers.keys()]) removePeer(k);
   manualPairOpen = false;
+  const freshCode = randCode();
+  updateGeneratedRoomUI(freshCode);
   renderPeers();
+  scheduleAutoRoomJoin(freshCode, 150);
 };
 
 const GF_EXP = new Uint8Array(512), GF_LOG = new Uint8Array(256);
@@ -2947,7 +3008,8 @@ function makeQrDataUrl(text) {
       setFn(r0 + dr, c0 + dc, dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)));
   };
   finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
-  for (const r of aligns) for (const c of aligns) if (!fn[r][c])
+  const inFinder = (r, c) => (r < 9 && c < 9) || (r < 9 && c >= N - 8) || (r >= N - 8 && c < 9);
+  for (const r of aligns) for (const c of aligns) if (!inFinder(r, c))
     for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setFn(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
   for (let i = 8; i < N - 8; i++) { setFn(6, i, i % 2 === 0); setFn(i, 6, i % 2 === 0); }
   setFn(4 * ver + 9, 8, 1);
@@ -3005,7 +3067,7 @@ function makeQrDataUrl(text) {
   }
   const paths = [];
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (bestGrid[r][c]) paths.push(`M${c},${r}h1v1h-1z`);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${N + 4} ${N + 4}" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${N + 4}" height="${N + 4}" fill="#fff"/><path d="${paths.join('')}" fill="#15172B"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${N + 8} ${N + 8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${N + 8}" height="${N + 8}" fill="#fff"/><path d="${paths.join('')}" fill="#15172B"/></svg>`;
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
 
@@ -3035,6 +3097,7 @@ $('#roomDice').onclick = () => {
   const code = randCode();
   updateGeneratedRoomUI(code);
   $('#roomCode').value = code;
+  scheduleAutoRoomJoin(code, 200);
 };
 $('#roomLinkCopy').onclick = async () => {
   const ok = await copyText($('#roomLink').value);
@@ -3226,6 +3289,7 @@ function confirmRoomJoin(rawCode) {
     try { history.replaceState(null, '', location.pathname + '#room=' + encodeURIComponent(qRoom)); } catch (e) {}
   }
   if (r) confirmRoomJoin(r);
+  else scheduleAutoRoomJoin(activeGeneratedCode, 100);
 }
 if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
