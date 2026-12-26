@@ -1358,9 +1358,9 @@ def test_13_turn_exif_viewonce_and_pwa_csp(h: LocalHarness):
     )
     assert "TOP_SECRET_OTP_8492" not in flow_res["outListText"], "Outgoing view-once note leaked in #outList"
     assert "BURN_AFTER_READ_42" not in flow_res["beforeRevealText"], "View-once secret visible before reveal"
-    assert flow_res["beforeButtons"] == ["👁 Reveal once"], f"Unexpected view-once buttons (Copy/Share must be absent): {flow_res['beforeButtons']}"
+    assert flow_res["beforeButtons"] == ["Reveal once"], f"Unexpected view-once buttons (Copy/Share must be absent): {flow_res['beforeButtons']}"
     assert "BURN_AFTER_READ_42" in flow_res["revealedText"], "View-once note did not reveal on click"
-    assert flow_res["revealBtnLabel"] == "🔥 Hide & wipe"
+    assert flow_res["revealBtnLabel"] == "Hide & wipe"
     assert "BURN_AFTER_READ_42" not in flow_res["wipedText"] and flow_res["afterButtons"] == [], "View-once note was not wiped cleanly"
 
     # 3. Verify PWA Service Worker share_target + strict CSP (zero violations)
