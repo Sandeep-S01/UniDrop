@@ -1,0 +1,1204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UniDrop — Share anything, anywhere</title>
+<meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
+<meta name="theme-color" content="#0a0e1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="UniDrop">
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🛸</text></svg>'>
+<style>
+:root{
+  --bg:#0a0e1f; --card:rgba(255,255,255,.055); --card2:rgba(255,255,255,.09);
+  --line:rgba(255,255,255,.13); --tx:#e9edf8; --dim:#9aa3bd; --dim2:#6e7896;
+  --acc:#6d8dff; --acc2:#31d0c6; --good:#34d27b; --warn:#f0b429; --bad:#ff5c7a;
+  --r:18px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; min-height:100dvh; background:var(--bg); color:var(--tx);
+  font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  padding:clamp(12px,2.5vw,28px) clamp(12px,3vw,24px) 60px;
+  overflow-x:hidden;
+}
+.bg-blobs{position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none}
+.bg-blobs i{position:absolute; border-radius:50%; filter:blur(90px); opacity:.35}
+.bg-blobs i:nth-child(1){width:44vmax;height:44vmax;background:#2b3fff;top:-18vmax;left:-12vmax}
+.bg-blobs i:nth-child(2){width:34vmax;height:34vmax;background:#0e9e94;top:30vh;right:-14vmax}
+.bg-blobs i:nth-child(3){width:30vmax;height:30vmax;background:#7a3bff;bottom:-14vmax;left:22vw}
+.wrap{max-width:780px; margin:0 auto}
+header.top{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px}
+.brand{display:flex; align-items:center; gap:12px}
+.brand .logo{font-size:clamp(30px,6vw,40px); filter:drop-shadow(0 4px 14px rgba(109,141,255,.45))}
+.brand h1{margin:0; font-size:clamp(1.35rem,4.5vw,1.7rem); letter-spacing:.3px}
+.brand p{margin:0; color:var(--dim); font-size:.85rem}
+.chip{display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line);
+  border-radius:999px; padding:8px 14px 8px 8px; backdrop-filter:blur(12px)}
+.chip .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:20px;
+  background:linear-gradient(135deg,rgba(109,141,255,.35),rgba(49,208,198,.35))}
+.chip b{display:block;font-size:.9rem}
+.chip small{color:var(--dim);font-size:.72rem}
+.status{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:11px 16px;margin-bottom:8px;backdrop-filter:blur(12px)}
+.status .dot{width:10px;height:10px;border-radius:50%;background:var(--dim2);flex:none}
+.status.searching .dot{background:var(--warn);animation:pulse 1.2s infinite}
+.status.good .dot{background:var(--good);box-shadow:0 0 10px var(--good)}
+@keyframes pulse{50%{opacity:.35}}
+#peerChips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+#peerChips:empty{display:none}
+#peerChips span{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.8rem;color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  padding:clamp(16px,3vw,24px);margin-bottom:18px;backdrop-filter:blur(14px)}
+.card h2{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:1.1rem}
+.card h2>span{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:.9rem;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));color:#08101f;font-weight:800}
+.hint{color:var(--dim);font-size:.88rem;margin:0 0 12px}
+.hint b{color:var(--tx)}
+.note{color:var(--dim2);font-size:.8rem;margin:10px 0 0}
+.tabs{display:flex;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:16px}
+.tab{flex:1;border:0;background:transparent;color:var(--dim);font:inherit;font-weight:600;padding:9px 8px;border-radius:9px;cursor:pointer}
+.tab.active{background:linear-gradient(135deg,rgba(109,141,255,.28),rgba(49,208,198,.28));color:var(--tx)}
+.row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.row>*{min-width:0}
+input[type=text],textarea,select{
+  width:100%;background:rgba(0,0,0,.32);border:1px solid var(--line);border-radius:11px;color:var(--tx);
+  padding:11px 13px;font:inherit;outline:0}
+input[type=text]:focus,textarea:focus,select:focus{border-color:var(--acc)}
+textarea{resize:vertical}
+textarea.code{font-family:var(--mono);font-size:11px;line-height:1.5;color:#b9c6ff;word-break:break-all;min-height:74px}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:36px}
+button{font:inherit;font-weight:600;border:0;border-radius:11px;cursor:pointer;transition:transform .08s,filter .15s,opacity .15s;touch-action:manipulation}
+button:active{transform:scale(.97)}
+.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#08101f;padding:12px 20px;min-height:44px;box-shadow:0 6px 22px rgba(109,141,255,.28)}
+.primary:hover{filter:brightness(1.08)}
+.primary:disabled{opacity:.5;cursor:wait}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--tx);padding:10px 16px;min-height:44px}
+.ghost:hover{background:var(--card2)}
+.ghost.sm{padding:6px 10px;min-height:32px;font-size:.85rem;border-radius:9px}
+.ghost:disabled{opacity:.4;cursor:not-allowed}
+.fullw{width:100%}
+.drop{border:2px dashed rgba(255,255,255,.22);border-radius:16px;padding:clamp(18px,4vw,30px);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.drag{border-color:var(--acc);background:rgba(109,141,255,.09)}
+.drop .big{font-size:clamp(30px,7vw,42px);display:block;margin-bottom:6px}
+.drop p{margin:4px 0;font-size:.95rem}
+.drop small{color:var(--dim)}
+.textrow{margin-top:12px}
+.textrow textarea{flex:1 1 220px}
+.textrow .primary{flex:none;align-self:flex-end}
+.sendto{margin-top:12px;align-items:center}
+.sendto label{color:var(--dim);font-size:.85rem;flex:none}
+.sendto select{flex:1 1 200px;width:auto}
+.sub{margin:16px 0 8px;font-size:.85rem;text-transform:uppercase;letter-spacing:.8px;color:var(--dim)}
+.tlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tlist .empty{color:var(--dim2);font-size:.85rem;padding:6px 2px}
+.trow{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:13px;padding:10px 12px}
+.trow .ticon{font-size:22px;flex:none}
+.trow .tmain{flex:1;min-width:0}
+.trow .tname{font-size:.9rem;font-weight:600;overflow-wrap:anywhere}
+.trow .tname small{color:var(--dim);font-weight:400}
+.trow .tstate{color:var(--dim);font-size:.78rem;margin:2px 0 6px}
+.trow.ok .tstate{color:var(--good)}
+.trow.bad .tstate{color:var(--bad)}
+.trow .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.trow .xbtn{color:var(--dim)}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .18s}
+.tpreview{max-height:110px;overflow:auto;background:rgba(0,0,0,.3);border-radius:9px;padding:8px;font-size:.82rem;color:var(--dim);white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 2px}
+details{border-bottom:1px solid var(--line);padding:4px 0}
+details:last-of-type{border-bottom:0}
+summary{cursor:pointer;padding:10px 2px;font-weight:600;font-size:.93rem;list-style:none;display:flex;align-items:center;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";color:var(--acc);transition:transform .15s}
+details[open] summary::before{transform:rotate(90deg)}
+details .body{color:var(--dim);font-size:.88rem;padding:0 2px 12px}
+details .body ol{margin:6px 0;padding-left:20px}
+details .body li{margin:5px 0}
+details .body b{color:var(--tx)}
+.sharelink{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+.sharelink p{color:var(--dim);font-size:.85rem;margin:0 0 8px}
+.qrwrap{text-align:center;margin-top:10px}
+.qrwrap img{width:min(200px,56vw);height:auto;border-radius:12px;background:#fff;padding:8px}
+.stepper{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stepcol{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.stepcol h3,.stepcol h4{margin:0;font-size:.9rem;color:var(--acc2)}
+.stepcol h4{color:var(--tx);font-size:.82rem}
+#toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;width:min(420px,92vw)}
+.toast{background:rgba(16,22,44,.92);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:12px;
+  padding:11px 14px;font-size:.86rem;backdrop-filter:blur(14px);animation:tin .2s;overflow-wrap:anywhere}
+.toast.success{border-left-color:var(--good)}
+.toast.warn{border-left-color:var(--warn)}
+.toast.error{border-left-color:var(--bad)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+#promptWrap{position:fixed;inset:0;z-index:70;background:rgba(4,8,20,.66);backdrop-filter:blur(6px);display:grid;place-items:center;padding:18px}
+#promptWrap[hidden]{display:none}
+.pcard{background:#141a33;border:1px solid var(--line);border-radius:16px;padding:20px;max-width:380px;width:100%;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+.pcard h3{margin:0 0 6px;font-size:1rem}
+.pcard p{margin:0 0 16px;color:var(--dim);font-size:.88rem;overflow-wrap:anywhere}
+.pcard .row{justify-content:flex-end}
+footer{color:var(--dim2);font-size:.78rem;text-align:center;line-height:1.7;margin-top:26px}
+footer a{color:var(--dim)}
+body.iframe-mode header.top,body.iframe-mode main,body.iframe-mode footer,body.iframe-mode #toasts{display:none}
+#stOverlay{position:fixed;inset:0;z-index:100;background:#05070f;color:#cfd6ee;overflow:auto;padding:22px;font-family:var(--mono);font-size:13px}
+#stOverlay h2{font-size:16px;margin:0 0 4px;color:#fff}
+#stOverlay .stmode{color:#8b93b5;margin-bottom:14px}
+#stOverlay .strow{padding:7px 10px;border-radius:8px;margin:4px 0;background:rgba(255,255,255,.05)}
+#stOverlay .strow.pass{border-left:3px solid var(--good)}
+#stOverlay .strow.fail{border-left:3px solid var(--bad);color:#ffb3c1}
+#stOverlay .strow.info{border-left:3px solid var(--acc);color:#8b93b5}
+#stBadge{margin-top:16px;font-size:20px;font-weight:800;padding:14px;border-radius:12px;text-align:center}
+#stBadge.pass{background:rgba(52,210,123,.16);color:var(--good);border:1px solid var(--good)}
+#stBadge.fail{background:rgba(255,92,122,.14);color:var(--bad);border:1px solid var(--bad)}
+@media (max-width:640px){
+  .stepper{grid-template-columns:1fr}
+  header.top{justify-content:center;text-align:center}
+  .sendto select{width:100%}
+  .textrow .primary{width:100%}
+}
+</style>
+</head>
+<body>
+<div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="wrap">
+<header class="top">
+  <div class="brand">
+    <span class="logo">🛸</span>
+    <div><h1>UniDrop</h1><p>Share anything, anywhere — device to device</p></div>
+  </div>
+  <div class="chip" id="meChip" title="This is how the other device will see you">
+    <span class="avatar" id="meEmoji">🔌</span>
+    <span><b id="meName">…</b><small id="mePlatform">this device</small></span>
+  </div>
+</header>
+<main>
+  <div class="status" id="statusBar"><span class="dot" id="statusDot"></span><span id="statusText">No devices connected yet — pair below</span></div>
+  <div id="peerChips"></div>
+
+  <section class="card">
+    <h2><span>1</span> Connect a device</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab active" id="tabRoom" role="tab">🌐 Room code</button>
+      <button class="tab" id="tabInvite" role="tab">✉️ Invite code</button>
+    </div>
+
+    <div class="panel" id="panelRoom">
+      <p class="hint">On <b>both</b> devices, enter the same room code. Works across different networks and even different continents — only the handshake touches public relays; your files never do.</p>
+      <div class="row">
+        <input type="text" id="roomCode" placeholder="Room code, e.g. brave-otter-17" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1 1 180px">
+        <button class="ghost" id="roomDice" title="Generate a random code">🎲</button>
+      </div>
+      <button class="primary fullw" id="roomJoin" style="margin-top:10px">🔗 Connect via room</button>
+      <div class="sharelink" id="roomLinkWrap" hidden>
+        <p>Or share this link — the other device connects automatically when it opens:</p>
+        <div class="row">
+          <input type="text" id="roomLink" readonly style="flex:1 1 180px">
+          <button class="ghost" id="roomLinkCopy">Copy</button>
+        </div>
+        <div class="qrwrap"><img id="roomQR" alt="QR code with the room link" hidden></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panelInvite" hidden>
+      <p class="hint">A copy-paste handshake with <b>zero servers involved</b> — the most private option, and it works on the same Wi-Fi even with no internet at all.</p>
+      <div class="stepper">
+        <div class="stepcol">
+          <h3>Option A · I create an invite</h3>
+          <button class="primary fullw" id="invCreate">Create invite</button>
+          <textarea class="code" id="invOffer" readonly placeholder="Your invite code appears here — send it to the other device (chat, email…)" style="min-height:86px"></textarea>
+          <button class="ghost fullw" id="invOfferCopy" disabled>⧉ Copy invite code</button>
+          <div id="invReplyWrap" hidden>
+            <h4>3 · Paste the reply the other device sends back:</h4>
+            <textarea class="code" id="invReplyIn" placeholder="Paste reply code here" style="min-height:64px"></textarea>
+            <button class="primary fullw" id="invAcceptReply">Complete connection</button>
+          </div>
+        </div>
+        <div class="stepcol">
+          <h3>Option B · I received an invite</h3>
+          <textarea class="code" id="invOfferIn" placeholder="Paste the invite you received" style="min-height:86px"></textarea>
+          <button class="primary fullw" id="invAnswer">Create reply</button>
+          <textarea class="code" id="invAnswerOut" readonly placeholder="Reply code appears here — send it back to finish the connection" style="min-height:86px"></textarea>
+          <button class="ghost fullw" id="invAnswerCopy" disabled>⧉ Copy reply code</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span>2</span> Share</h2>
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="Choose or drop files">
+      <input type="file" id="fileInput" multiple hidden>
+      <span class="big">📤</span>
+      <p><b>Choose files</b> — or drop them here, or paste with ⌘/Ctrl + V</p>
+      <small>Any type · any size · goes straight to the other device, never to a server</small>
+    </div>
+    <div class="row textrow">
+      <textarea id="textIn" rows="2" placeholder="…or type / paste text to send"></textarea>
+      <button class="primary" id="textSend">Send text</button>
+    </div>
+    <div class="row sendto">
+      <label for="sendTo">Send to</label>
+      <select id="sendTo"><option value="all">All connected devices</option></select>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span>3</span> Transfers</h2>
+    <h3 class="sub">Outgoing</h3>
+    <ul class="tlist" id="outList"><li class="empty">Nothing sent yet.</li></ul>
+    <h3 class="sub">Incoming</h3>
+    <ul class="tlist" id="inList"><li class="empty">Nothing received yet.</li></ul>
+  </section>
+
+  <section class="card">
+    <h2><span>?</span> Install on every device &amp; tips</h2>
+    <details>
+      <summary>📱 iPhone / iPad (Safari)</summary>
+      <div class="body"><ol>
+        <li>Open this page in <b>Safari</b> (from a hosted link, or open the saved file).</li>
+        <li>Tap the <b>Share</b> button <span aria-hidden="true">⬆︎</span> → <b>Add to Home Screen</b> → Add. It now launches full-screen like a native app.</li>
+        <li>Join the same <b>room code</b> as your other device (or exchange invite codes).</li>
+        <li>Tap the big <b>📤</b> area to pick files from Photos or Files — or just send text.</li>
+        <li>Received files: tap <b>Save</b> → find them in <b>Files → Downloads</b>, then share anywhere.</li>
+      </ol></div>
+    </details>
+    <details>
+      <summary>🤖 Android (Chrome / any browser)</summary>
+      <div class="body"><ol>
+        <li>Open this page in <b>Chrome</b>.</li>
+        <li>Tap <b>⋮ → Add to Home screen</b> (on hosted links Chrome may offer <b>Install app</b>).</li>
+        <li>Join the same <b>room code</b>, tap the 📤 area and pick any file — or drag text into the text box.</li>
+        <li>Received files: tap <b>Save</b> → they appear in <b>Notifications</b> and <b>Downloads</b>, ready to share.</li>
+      </ol></div>
+    </details>
+    <details>
+      <summary>🪟 Windows (Edge / Chrome)</summary>
+      <div class="body"><ol>
+        <li>Open this page. For an app-like window: Edge <b>⋯ → Apps → Install this site as an app</b> (hosted links).</li>
+        <li>Join the same <b>room code</b> as the other device.</li>
+        <li><b>Drag files</b> straight onto the window, or click the 📤 area.</li>
+        <li>Received files land in your browser's <b>Downloads</b> via the Save button.</li>
+      </ol></div>
+    </details>
+    <details>
+      <summary>🍎 Mac (Safari / Chrome)</summary>
+      <div class="body"><ol>
+        <li>Open this page. Safari 17+: <b>File → Add to Dock</b>. Chrome: click the <b>Install</b> icon in the address bar (hosted links).</li>
+        <li>Join the same <b>room code</b>, then drag files from <b>Finder</b> onto the window.</li>
+        <li>Received files go to <b>Downloads</b> via Save — or use Share to hand them to any app.</li>
+      </ol></div>
+    </details>
+    <details>
+      <summary>✅ Golden rules &amp; troubleshooting</summary>
+      <div class="body"><ul style="margin:6px 0;padding-left:20px">
+        <li><b>Keep this page open on both devices</b> until the transfer finishes — on iPhone, keep Safari in the foreground.</li>
+        <li><b>Room codes are case-insensitive</b> and only devices that type the exact same code can see each other. Use an unguessable code for private transfers.</li>
+        <li><b>No internet?</b> Use the <b>Invite code</b> tab — it works on the same Wi-Fi with no internet, and nothing ever touches a relay.</li>
+        <li><b>Across networks</b> (home ↔ mobile data): use the room code tab; both devices need internet.</li>
+        <li><b>Can't connect?</b> Strict office/hotel Wi-Fi often blocks direct device-to-device links — try a mobile hotspot.</li>
+        <li><b>Speed</b> depends on your link: same Wi-Fi is fast (usually 10–60&nbsp;MB/s); across the internet it's limited by the slower side's upload.</li>
+      </ul></div>
+    </details>
+  </section>
+
+  <footer>
+    <p>🔒 Peer-to-peer and encrypted end-to-end (DTLS). Files travel <b>directly between devices</b> — they are never uploaded to any server, and nothing is stored: history clears when you close the tab.</p>
+    <p><a href="?selftest=1">Run built-in self-test (direct)</a> · <a href="?selftest=room">self-test (room)</a></p>
+  </footer>
+</main>
+</div>
+<div id="toasts"></div>
+<div id="promptWrap" hidden>
+  <div class="pcard">
+    <h3 id="promptTitle">Incoming file</h3>
+    <p id="promptBody">…</p>
+    <div class="row">
+      <button class="ghost" id="promptDecline">Decline</button>
+      <button class="primary" id="promptAccept">Accept</button>
+    </div>
+  </div>
+</div>
+<noscript><p style="text-align:center">UniDrop needs JavaScript to run — it is all local code, no server involved.</p></noscript>
+<script type="module">
+/* ============ UniDrop — single-file P2P sharing (WebRTC) ============ */
+const $ = s => document.querySelector(s);
+const CHUNK = 64 * 1024, ACK_EVERY = 48, WINDOW = 128;
+const ACCEPT_TIMEOUT_MS = 60000, ACK_TIMEOUT_MS = 30000;
+const APP_ID = 'io.unidrop.p2p.v1';
+const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:st.cloudflare.com:3478']}]};
+const TRYSTERO_URLS = [
+  'https://esm.run/trystero@0.27.0',
+  'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm',
+  'https://esm.sh/trystero@0.27.0',
+  'https://esm.run/trystero'
+];
+
+const fmtBytes = n => {
+  if (!Number.isFinite(n)) return '—';
+  const u = ['B','KB','MB','GB','TB']; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(n < 10 && i < 3 ? 1 : 0) : n) + ' ' + u[i];
+};
+const uid = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'').slice(0,10) : Math.random().toString(36).slice(2,12));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const buf2hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+
+function toast(msg, kind = '') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind;
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  const kill = () => t.remove();
+  t.onclick = kill;
+  setTimeout(kill, 4600);
+}
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; }
+  catch (e) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove(); return ok;
+    } catch (e2) { return false; }
+  }
+}
+function iconFor(name, mime) {
+  const n = (name || '').toLowerCase(), m = (mime || '').toLowerCase();
+  if (m.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|heic|avif)$/.test(n)) return '🖼️';
+  if (m.startsWith('video/') || /\.(mp4|mov|mkv|webm|avi)$/.test(n)) return '🎬';
+  if (m.startsWith('audio/') || /\.(mp3|wav|flac|m4a|ogg)$/.test(n)) return '🎵';
+  if (m === 'application/pdf' || /\.pdf$/.test(n)) return '📕';
+  if (/\.(zip|rar|7z|tar|gz|dmg|iso)$/.test(n)) return '🗜️';
+  if (/\.(docx?|xlsx?|pptx?|pages|numbers|key|txt|md|csv)$/.test(n)) return '📄';
+  if (/\.(apk|exe|dmg|msi|pkg|deb|appimage)$/.test(n)) return '📦';
+  return '📦';
+}
+
+/* ---------- identity ---------- */
+const ADJ = ['Swift','Brave','Calm','Cosmic','Golden','Hidden','Jolly','Lucky','Misty','Noble','Quiet','Rapid','Solar','Vivid','Zesty','Nimble'];
+const ANIMALS = [['🦊','Fox'],['🐼','Panda'],['🐙','Octopus'],['🦉','Owl'],['🐢','Turtle'],['🦄','Unicorn'],['🐧','Penguin'],['🦋','Butterfly'],['🐝','Bee'],['🐳','Whale'],['🦖','Rex'],['🐨','Koala'],['🦔','Hedgehog'],['🐺','Wolf'],['🦩','Flamingo'],['🦜','Parrot']];
+function loadIdentity() {
+  try {
+    const s = JSON.parse(localStorage.getItem('unidrop-me') || 'null');
+    if (s && s.id && s.name && s.emoji) return s;
+  } catch (e) {}
+  const [emoji, animal] = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+  const me = { id: uid() + uid(), name: ADJ[Math.floor(Math.random() * ADJ.length)] + ' ' + animal, emoji };
+  try { localStorage.setItem('unidrop-me', JSON.stringify(me)); } catch (e) {}
+  return me;
+}
+const me = loadIdentity();
+const PLATFORM = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iOS'
+  : /Android/i.test(navigator.userAgent) ? 'Android'
+  : /Win/i.test(navigator.userAgent) ? 'Windows'
+  : /Mac/i.test(navigator.userAgent) ? 'Mac'
+  : /Linux/i.test(navigator.userAgent) ? 'Linux' : 'Web';
+$('#meEmoji').textContent = me.emoji;
+$('#meName').textContent = me.name;
+$('#mePlatform').textContent = PLATFORM + ' · this device';
+
+/* ---------- global state ---------- */
+const peers = new Map();          // key → Peer ('room:'+userId | 'man:'+id)
+const received = [];              // completed incoming items (files & text)
+const outJobs = [];               // outgoing jobs (for UI + self-test)
+let roomHandle = null;            // {room, code, acts:{ctrlAct,textAct,fileAct}}
+let pendingManual = null;         // {pc, key} while awaiting an invite reply
+const URL_PARAMS = new URLSearchParams(location.search);
+const IFRAME_ROLE = URL_PARAMS.get('if');
+const SELFTEST = !IFRAME_ROLE && URL_PARAMS.has('selftest') ? (URL_PARAMS.get('selftest') === 'room' ? 'room' : 'manual') : null;
+const AUTO_ACCEPT = !!IFRAME_ROLE;
+
+function setStatus(kind, text) {
+  const bar = $('#statusBar');
+  bar.className = 'status' + (kind ? ' ' + kind : '');
+  $('#statusText').textContent = text;
+}
+function renderPeers() {
+  const list = [...peers.values()];
+  const chips = $('#peerChips');
+  chips.innerHTML = list.map(p => `<span>${p.emoji} ${esc(p.name)} · ${esc(p.platform || 'device')}</span>`).join('');
+  const sel = $('#sendTo');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="all">All connected devices</option>' +
+    list.map(p => `<option value="${esc(p.key)}">${p.emoji} ${esc(p.name)} (${esc(p.platform || 'device')})</option>`).join('');
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  if (list.length) setStatus('good', `${list.length} device${list.length > 1 ? 's' : ''} connected — ready to share`);
+  else setStatus(roomHandle ? 'searching' : '', roomHandle ? `Looking for devices in room “${roomHandle.code}”…` : 'No devices connected yet — pair below');
+}
+function resolveTargets() {
+  const sel = $('#sendTo').value;
+  if (sel === 'all') return [...peers.values()];
+  const p = peers.get(sel);
+  return p ? [p] : [];
+}
+
+/* ---------- empty-state helpers ---------- */
+function checkEmpty() {
+  for (const [ul, msg] of [[$('#outList'), 'Nothing sent yet.'], [$('#inList'), 'Nothing received yet.']]) {
+    const empty = ul.querySelector('.empty');
+    const real = [...ul.children].filter(c => !c.classList.contains('empty'));
+    if (empty) empty.style.display = real.length ? 'none' : '';
+    if (empty && real.length) { empty.textContent = msg; }
+  }
+}
+/* ============================================================
+   PAIRING — Manual invite mode (pure WebRTC, zero servers)
+   ============================================================ */
+const encSDP = d => btoa(JSON.stringify({ type: d.type, sdp: d.sdp }));
+const decSDP = s => { const j = JSON.parse(atob(String(s).replace(/\s+/g, ''))); if (!j || j.type !== 'offer' && j.type !== 'answer' || !j.sdp) throw new Error('not a valid code'); return j; };
+
+function gathered(pc, ms = 3500) {
+  return new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, ms);
+    pc.addEventListener('icegatheringstatechange', () => {
+      if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); }
+    });
+  });
+}
+function resetManual() {
+  if (pendingManual) { try { pendingManual.pc.close(); } catch (e) {} pendingManual = null; }
+}
+function wireChannel(key, pc, dc) {
+  dc.binaryType = 'arraybuffer';
+  let p = null;
+  const transport = {
+    kind: 'manual',
+    send: o => dc.send(JSON.stringify(o)),
+    sendChunk: u => dc.send(u),
+    close: () => { try { dc.close(); } catch (e) {} try { pc.close(); } catch (e) {} }
+  };
+  dc.onopen = () => {
+    if (pendingManual && pendingManual.key === key) pendingManual = null; // now connected — don't let resetManual close us
+    p = peerReady(key, transport);
+    sendHello(p);
+  };
+  dc.onmessage = e => {
+    if (!p) return;
+    const d = e.data;
+    if (typeof d === 'string') { try { onCtrl(p, JSON.parse(d)); } catch (err) {} }
+    else onChunk(p, d instanceof ArrayBuffer ? new Uint8Array(d) : d);
+  };
+  dc.onclose = () => { if (peers.has(key)) removePeer(key); };
+  dc.onerror = () => {};
+}
+async function createInvite() {
+  resetManual();
+  const pc = new RTCPeerConnection(ICE);
+  const dc = pc.createDataChannel('ud', { ordered: true });
+  const key = 'man:' + uid();
+  wireChannel(key, pc, dc);
+  await pc.setLocalDescription(await pc.createOffer());
+  await gathered(pc);
+  pendingManual = { pc, key };
+  return encSDP(pc.localDescription);
+}
+async function acceptReply(code) {
+  if (!pendingManual) throw new Error('Tap “Create invite” first');
+  const d = decSDP(code);
+  if (d.type !== 'answer') throw new Error('That is not a reply code — paste the code the other device sent back');
+  await pendingManual.pc.setRemoteDescription(d);
+}
+async function acceptInvite(code) {
+  resetManual();
+  const d = decSDP(code);
+  if (d.type !== 'offer') throw new Error('That is not an invite code — paste the code from “Create an invite”');
+  const pc = new RTCPeerConnection(ICE);
+  const key = 'man:' + uid();
+  pc.ondatachannel = e => wireChannel(key, pc, e.channel);
+  await pc.setRemoteDescription(d);
+  await pc.setLocalDescription(await pc.createAnswer());
+  await gathered(pc);
+  return encSDP(pc.localDescription);
+}
+
+/* ============================================================
+   PAIRING — Room mode (Trystero: public relays handle the
+   handshake only; data is always direct WebRTC P2P)
+   ============================================================ */
+let trysteroMod = null;
+function loadTrystero() {
+  if (trysteroMod) return trysteroMod;
+  trysteroMod = (async () => {
+    let last = null;
+    for (const u of TRYSTERO_URLS) {
+      try { const m = await import(u); if (m && typeof m.joinRoom === 'function') return m; }
+      catch (e) { last = e; }
+    }
+    throw new Error('Could not load the peer-to-peer module — check your internet connection, or use the Invite code tab (works without internet on the same Wi-Fi)');
+  })();
+  trysteroMod.catch(() => { trysteroMod = null; });
+  return trysteroMod;
+}
+const sanitizeRoom = s => String(s || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+async function joinRoomCode(raw) {
+  const code = sanitizeRoom(raw);
+  if (!code) throw new Error('Enter a room code first');
+  setStatus('searching', 'Loading peer-to-peer module…');
+  const mod = await loadTrystero();
+  if (roomHandle) {
+    try { await roomHandle.room.leave(); } catch (e) {}
+    roomHandle = null;
+    for (const k of [...peers.keys()]) if (k.startsWith('room:')) peers.delete(k);
+    renderPeers();
+  }
+  const roomCfg = Object.assign({ appId: APP_ID, maxReceiveBytes: 2 * 1024 ** 3 },
+    IFRAME_ROLE ? { identity: 'none' } : {}); // self-test iframes simulate separate devices
+  const room = mod.joinRoom(roomCfg, code);
+  roomHandle = { room, code };
+  room.onError(err => { console.warn('[room]', err && err.code, err && err.message); toast('Room: ' + (err && err.message || 'error'), 'warn'); });
+
+  const acts = {};
+  acts.ctrlAct = room.makeAction('ud-ctrl');
+  acts.ctrlAct.onMessage((data, ctx) => {
+    let p = peers.get('room:' + ctx.userId);
+    if (!p && data && data.t === 'hello') p = roomUserUp(ctx.userId); // hello raced ahead of the join event
+    if (p) onCtrl(p, data);
+  });
+  acts.textAct = room.makeAction('ud-text');
+  acts.textAct.onMessage((data, ctx) => { const p = peers.get('room:' + ctx.userId); if (p && typeof data === 'string') onIncomingText(p, data); });
+  acts.fileAct = room.makeAction('ud-file');
+  acts.fileAct.onReceive(async ({ byteLength, metadata, userId, signal }) => {
+    const p = peers.get('room:' + userId);
+    if (!p || !metadata) return false;
+    if (p.incoming) return false; // one at a time per device
+    return await requestAccept(p, { id: metadata.id, kind: 'file', name: metadata.name || 'file', size: byteLength, mime: metadata.type || '' }, signal);
+  });
+  acts.fileAct.onReceiveProgress((pct, ctx) => {
+    const p = peers.get('room:' + ctx.userId);
+    if (p && p.incoming) setRowProgress(p.incoming.row, pct);
+  });
+  acts.fileAct.onMessage((bytes, ctx) => {
+    const p = peers.get('room:' + ctx.userId);
+    if (!p || !ctx.metadata) return;
+    const inc = p.incoming;
+    if (!inc || inc.id !== ctx.metadata.id) return; // canceled or foreign
+    p.incoming = null;
+    completeIncoming(p, { id: ctx.metadata.id, name: ctx.metadata.name || 'file', mime: ctx.metadata.type || '', size: bytes.byteLength }, new Blob([bytes], { type: ctx.metadata.type || 'application/octet-stream' }), inc.row);
+  });
+  roomHandle.acts = acts;
+
+  room.onUserJoin(({ userId }) => roomUserUp(userId), { replay: true });
+  room.onUserLeave(({ userId }) => { if (peers.has('room:' + userId)) removePeer('room:' + userId); });
+  setStatus('searching', `Looking for devices in room “${code}”…`);
+  return code;
+}
+function roomUserUp(userId) {
+  const key = 'room:' + userId;
+  const transport = {
+    kind: 'room',
+    send: o => roomHandle.acts.ctrlAct.send(o).catch(() => {}),
+    sendText: s => roomHandle.acts.textAct.send(s, { target: userId }),
+    close: () => {}
+  };
+  const p = peerReady(key, transport);
+  sendHello(p);
+}
+/* ============================================================
+   Peer lifecycle, control protocol & transfer engine
+   ============================================================ */
+function peerReady(key, transport) {
+  let p = peers.get(key);
+  if (!p) {
+    p = { key, transport, name: 'Device', emoji: '🔌', platform: '', waiters: new Map(), acked: new Map(),
+          queue: [], pumping: false, incoming: null, sendAbortId: null };
+    peers.set(key, p);
+    toast('✅ Device connected — say hi by sending something!', 'success');
+  }
+  renderPeers();
+  return p;
+}
+function sendHello(p) {
+  safeCtrl(p, { t: 'hello', name: me.name, emoji: me.emoji, platform: PLATFORM });
+}
+function safeCtrl(p, o) { try { p.transport.send(o); } catch (e) {} }
+function waitOnce(p, key, timeoutMs) {
+  return new Promise((res, rej) => {
+    p.waiters.set(key, res);
+    if (timeoutMs) setTimeout(() => { if (p.waiters.has(key)) { p.waiters.delete(key); rej(new Error('timeout')); } }, timeoutMs);
+  });
+}
+function fire(p, key, val) {
+  const r = p.waiters.get(key);
+  if (r) { p.waiters.delete(key); r(val); }
+}
+function fireAllWaiters(p) { for (const k of [...p.waiters.keys()]) fire(p, k, 'gone'); }
+function removePeer(key) {
+  const p = peers.get(key);
+  if (!p) return;
+  try { p.transport.close(); } catch (e) {}
+  if (p.incoming) { p.incoming.row.setState('Failed — device left', true); p.incoming = null; }
+  fireAllWaiters(p);
+  p.queue.forEach(j => markOutDone(j, 'Failed — device left', true));
+  p.queue.length = 0;
+  peers.delete(key);
+  renderPeers();
+  toast('👋 ' + p.name + ' disconnected', 'warn');
+}
+
+function onCtrl(p, m) {
+  if (!m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello':
+      p.name = m.name || p.name; p.emoji = m.emoji || p.emoji; p.platform = m.platform || '';
+      renderPeers();
+      break;
+    case 'meta': onMetaManual(p, m); break;
+    case 'accept': fire(p, 'acc:' + m.id, 'accept'); break;
+    case 'decline': fire(p, 'acc:' + m.id, 'decline'); break;
+    case 'ack': p.acked.set(m.id, m.n || 0); fire(p, 'ack:' + m.id); break;
+    case 'done': onSenderDone(p, m.id); break;
+    case 'recv-done': fire(p, 'rdone:' + m.id); break;
+    case 'cancel': onPeerCancel(p, m.id); break;
+  }
+}
+function onSenderDone(p, id) {
+  const inc = p.incoming;
+  if (inc && inc.id === id) {
+    if (inc.got >= (inc.meta.size || 0)) finalizeIncomingManual(p);
+    else { inc.row.setState('Failed — incomplete transfer', true); p.incoming = null; }
+  }
+  safeCtrl(p, { t: 'recv-done', id }); // tell the sender we're finished on our side
+}
+function onPeerCancel(p, id) {
+  if (p.sendAbortId === id) return; // our own cancel echoed back
+  const inc = p.incoming;
+  if (inc && inc.id === id) {
+    inc.row.setState('Canceled by sender', true);
+    p.incoming = null;
+  }
+  fire(p, 'acc:' + id, 'decline');
+  fire(p, 'ack:' + id);
+  fire(p, 'rdone:' + id);
+}
+
+/* ---------- incoming: prompt + rows ---------- */
+function requestAccept(p, meta, abortSignal) {
+  return new Promise(res => {
+    let done = false;
+    const finish = v => { if (!done) { done = true; cleanup(); res(v); } };
+    const onAbort = () => finish(false);
+    const cleanup = () => {
+      $('#promptWrap').hidden = true;
+      if (abortSignal) abortSignal.removeEventListener('abort', onAbort);
+      if (timer) clearTimeout(timer);
+    };
+    const show = () => {
+      $('#promptTitle').textContent = 'Incoming ' + (meta.kind === 'text' ? 'message' : 'file');
+      $('#promptBody').innerHTML = meta.kind === 'text'
+        ? `<b>${esc(p.emoji)} ${esc(p.name)}</b> wants to send you a text message.`
+        : `<b>${esc(p.emoji)} ${esc(p.name)}</b> wants to send:<br><b>${esc(meta.name)}</b> (${fmtBytes(meta.size)})`;
+      $('#promptWrap').hidden = false;
+      const timer0 = setTimeout(() => finish(false), ACCEPT_TIMEOUT_MS);
+      timer = timer0;
+    };
+    let timer = null;
+    $('#promptAccept').onclick = () => {
+      if (meta.kind === 'file') { p.incoming = { id: meta.id, meta, parts: [], got: 0, chunks: 0, row: addIncomingRow(p, meta) }; }
+      finish(true);
+    };
+    $('#promptDecline').onclick = () => finish(false);
+    if (abortSignal) abortSignal.addEventListener('abort', onAbort);
+    if (AUTO_ACCEPT) {
+      if (meta.kind === 'file') p.incoming = { id: meta.id, meta, parts: [], got: 0, chunks: 0, row: addIncomingRow(p, meta) };
+      finish(true);
+    } else show();
+  });
+}
+function onMetaManual(p, m) {
+  if (m.kind === 'text') { onIncomingText(p, m.text || ''); return; }
+  if (p.incoming) { safeCtrl(p, { t: 'decline', id: m.id }); toast(p.name + ' tried to send a file while one is in flight — declined', 'warn'); return; }
+  requestAccept(p, m).then(ok => safeCtrl(p, { t: ok ? 'accept' : 'decline', id: m.id }));
+}
+function onIncomingText(p, text) {
+  if (!text) return;
+  received.push({ kind: 'text', text, from: p.name, when: new Date() });
+  addTextRow(p, text);
+  toast('💬 Text from ' + p.name, 'success');
+}
+
+/* ---------- transfer rows UI ---------- */
+function rowShell(list, icon, name, sub, stateText) {
+  const li = document.createElement('li');
+  li.className = 'trow';
+  li.innerHTML = `<span class="ticon">${icon}</span><div class="tmain"><div class="tname">${name} <small>${sub}</small></div>
+    <div class="tstate">${stateText}</div><div class="bar"><i></i></div><div class="acts"></div></div>`;
+  list.prepend(li);
+  const state = li.querySelector('.tstate');
+  const fill = li.querySelector('.bar i');
+  const acts = li.querySelector('.acts');
+  return {
+    li, acts,
+    setState: (txt, bad) => { state.textContent = txt; li.classList.toggle('bad', !!bad); li.classList.toggle('ok', !bad && /^✓/.test(txt)); },
+    setProgress: pct => { fill.style.width = Math.min(100, Math.max(0, pct * 100)).toFixed(1) + '%'; }
+  };
+}
+function setRowProgress(row, pct) { row.setProgress(pct); row.li.querySelector('.tstate').textContent = 'receiving… ' + Math.round(pct * 100) + '%'; }
+function addIncomingRow(p, meta) {
+  const row = rowShell($('#inList'), iconFor(meta.name, meta.mime), esc(meta.name), 'from ' + p.emoji + ' ' + esc(p.name), 'waiting…');
+  checkEmpty();
+  return row;
+}
+function addTextRow(p, text) {
+  const row = rowShell($('#inList'), '💬', esc(text.slice(0, 60)) + (text.length > 60 ? '…' : ''), 'from ' + p.emoji + ' ' + esc(p.name), '✓ received');
+  const pre = document.createElement('div');
+  pre.className = 'tpreview';
+  pre.textContent = text;
+  row.li.querySelector('.tmain').insertBefore(pre, row.li.querySelector('.bar'));
+  row.li.querySelector('.bar').remove();
+  const mk = (label, fn) => { const b = document.createElement('button'); b.className = 'ghost sm'; b.textContent = label; b.onclick = fn; row.acts.appendChild(b); };
+  mk('⧉ Copy', () => copyText(text).then(ok => toast(ok ? 'Copied' : 'Copy failed', ok ? 'success' : 'error')));
+  if (navigator.share) mk('↗ Share', () => navigator.share({ text }).catch(() => {}));
+  checkEmpty();
+  return row;
+}
+function addOutRow(job, p) {
+  const isText = job.kind === 'text';
+  const row = rowShell($('#outList'), isText ? '💬' : iconFor(job.file.name, job.file.type),
+    isText ? esc(job.text.slice(0, 60)) + (job.text.length > 60 ? '…' : '') : esc(job.file.name),
+    '→ ' + p.emoji + ' ' + esc(p.name), isText ? 'sending…' : fmtBytes(job.file.size) + ' · sending…');
+  job.row = row;
+  const xbtn = document.createElement('button');
+  xbtn.className = 'ghost sm xbtn';
+  xbtn.textContent = '✕';
+  xbtn.title = 'Cancel';
+  xbtn.onclick = () => cancelJob(job);
+  row.li.prepend(xbtn);
+  checkEmpty();
+  return row;
+}
+function cancelJob(job) {
+  if (job.ac) job.ac.abort();
+  const p = peers.get(job.peerKey);
+  if (p) {
+    p.sendAbortId = job.id;
+    safeCtrl(p, { t: 'cancel', id: job.id });
+    fire(p, 'acc:' + job.id, 'decline');
+    fire(p, 'ack:' + job.id);
+    fire(p, 'rdone:' + job.id);
+  }
+}
+function markOutDone(job, text, bad) {
+  job.status = bad ? 'failed' : (/^✓/.test(text) ? 'done' : 'declined');
+  if (job.row) {
+    job.row.setState(text, bad);
+    if (!bad && /^✓/.test(text)) job.row.setProgress(1);
+    const x = job.row.li.querySelector('.xbtn');
+    if (x) x.remove();
+  }
+}
+
+/* ---------- incoming completion ---------- */
+async function completeIncoming(p, meta, blob, row) {
+  let hash = null;
+  try {
+    if (crypto.subtle && blob.size <= 128 * 1024 * 1024) hash = buf2hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+  } catch (e) {}
+  const item = { kind: 'file', id: meta.id, name: meta.name, size: blob.size, mime: meta.mime, blob, url: URL.createObjectURL(blob), hash, from: p.name, when: new Date() };
+  received.push(item);
+  incomingDone(row, item);
+  toast('🎉 Received “' + meta.name + '” (' + fmtBytes(blob.size) + ') from ' + p.name, 'success');
+  return item;
+}
+function incomingDone(row, item) {
+  if (!row) return;
+  row.setState('✓ ' + fmtBytes(item.size) + ' · from ' + item.from);
+  row.setProgress(1);
+  const mk = (label, fn) => { const b = document.createElement('button'); b.className = 'ghost sm'; b.textContent = label; b.onclick = fn; row.acts.appendChild(b); };
+  mk('⬇ Save', () => {
+    const a = document.createElement('a');
+    a.href = item.url; a.download = item.name;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  if (navigator.canShare && navigator.canShare({ files: [new File([item.blob.slice(0, 10)], item.name, { type: item.mime })] })) {
+    mk('↗ Share', () => navigator.share({ files: [new File([item.blob], item.name, { type: item.mime })] }).catch(() => {}));
+  }
+  checkEmpty();
+}
+function finalizeIncomingManual(p) {
+  const inc = p.incoming;
+  if (!inc) return;
+  p.incoming = null;
+  safeCtrl(p, { t: 'ack', id: inc.meta.id, n: inc.chunks });
+  completeIncoming(p, inc.meta, new Blob(inc.parts, { type: inc.meta.mime || 'application/octet-stream' }), inc.row);
+}
+function onChunk(p, u8) {
+  const inc = p.incoming;
+  if (!inc) return;
+  inc.parts.push(u8);
+  inc.got += u8.byteLength;
+  inc.chunks++;
+  if (inc.chunks % ACK_EVERY === 0) safeCtrl(p, { t: 'ack', id: inc.meta.id, n: inc.chunks });
+  if (inc.got >= (inc.meta.size || 0)) {
+    setRowProgress(inc.row, 1);
+    finalizeIncomingManual(p);
+  }
+}
+
+/* ---------- outgoing engine ---------- */
+function enqueue(p, job) {
+  job.peerKey = p.key;
+  if (!job.id) job.id = uid();
+  p.queue.push(job);
+  outJobs.push(job);
+  addOutRow(job, p);
+  pump(p);
+}
+async function pump(p) {
+  if (p.pumping) return;
+  p.pumping = true;
+  while (p.queue.length) {
+    const job = p.queue[0];
+    try { await runJob(p, job); }
+    catch (err) { markOutDone(job, 'Failed — ' + String(err && err.message || err), true); }
+    p.queue.shift();
+  }
+  p.pumping = false;
+}
+async function runJob(p, job) {
+  job.status = 'active';
+  if (job.kind === 'text') {
+    if (p.transport.kind === 'room') await roomHandle.acts.textAct.send(job.text, { target: p.key.slice(5) });
+    else safeCtrl(p, { t: 'meta', id: job.id, kind: 'text', text: job.text });
+    markOutDone(job, '✓ Sent');
+    return;
+  }
+  if (p.transport.kind === 'room') return sendFileRoom(p, job);
+  // ---- manual raw data channel protocol ----
+  safeCtrl(p, { t: 'meta', id: job.id, kind: 'file', name: job.file.name, size: job.file.size, mime: job.file.type });
+  const verdict = await waitOnce(p, 'acc:' + job.id, ACCEPT_TIMEOUT_MS).catch(() => 'decline');
+  if (p.sendAbortId === job.id) throw new Error('canceled');
+  if (verdict !== 'accept') { markOutDone(job, verdict === 'decline' ? 'Declined by receiver' : 'No response — declined'); return; }
+  const file = job.file, total = Math.max(1, Math.ceil(file.size / CHUNK));
+  let sent = 0;
+  while (sent < total) {
+    while (sent - (p.acked.get(job.id) || 0) >= WINDOW) await waitOnce(p, 'ack:' + job.id, ACK_TIMEOUT_MS);
+    if (p.sendAbortId === job.id) throw new Error('canceled');
+    const buf = await file.slice(sent * CHUNK, (sent + 1) * CHUNK).arrayBuffer();
+    p.transport.sendChunk(new Uint8Array(buf));
+    sent++;
+    job.row.setProgress(sent / total);
+    job.row.li.querySelector('.tstate').textContent = fmtBytes(file.size) + ' · ' + Math.round(sent / total * 100) + '%';
+  }
+  safeCtrl(p, { t: 'done', id: job.id });
+  await waitOnce(p, 'rdone:' + job.id, 120000);
+  markOutDone(job, '✓ Sent');
+}
+async function sendFileRoom(p, job) {
+  const file = job.file;
+  job.ac = job.ac || new AbortController();
+  try {
+    await roomHandle.acts.fileAct.send(file, {
+      target: p.key.slice(5),
+      metadata: { id: job.id, name: file.name, type: file.type || 'application/octet-stream' },
+      onProgress: pct => { job.row.setProgress(pct); job.row.li.querySelector('.tstate').textContent = fmtBytes(file.size) + ' · ' + Math.round(pct * 100) + '%'; },
+      signal: job.ac.signal
+    });
+    markOutDone(job, '✓ Sent');
+  } catch (err) {
+    const k = err && err.kind;
+    if (k === 'rejected') markOutDone(job, 'Declined by receiver');
+    else if (k === 'aborted') markOutDone(job, 'Canceled', true);
+    else if (k === 'disconnected') throw new Error('device left');
+    else throw new Error((err && err.message) || k || 'transfer error');
+  }
+}
+/* ============================================================
+   UI wiring
+   ============================================================ */
+function switchTab(room) {
+  $('#tabRoom').classList.toggle('active', room);
+  $('#tabInvite').classList.toggle('active', !room);
+  $('#panelRoom').hidden = !room;
+  $('#panelInvite').hidden = room;
+}
+$('#tabRoom').onclick = () => switchTab(true);
+$('#tabInvite').onclick = () => switchTab(false);
+
+function randCode() {
+  const a = ADJ[Math.floor(Math.random() * ADJ.length)];
+  const [, n] = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+  return (a + '-' + n + '-' + (10 + Math.floor(Math.random() * 90))).toLowerCase();
+}
+$('#roomDice').onclick = () => { $('#roomCode').value = randCode(); };
+function maybeShowRoomLink(code) {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const url = location.origin + location.pathname + '?room=' + encodeURIComponent(code);
+  $('#roomLink').value = url;
+  $('#roomLinkWrap').hidden = false;
+  const img = $('#roomQR');
+  img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(url);
+  img.hidden = false;
+  $('#roomLinkCopy').onclick = () => copyText(url).then(ok => toast(ok ? 'Link copied' : 'Copy failed', ok ? 'success' : 'error'));
+}
+$('#roomJoin').onclick = async () => {
+  const btn = $('#roomJoin');
+  btn.disabled = true;
+  try {
+    const code = await joinRoomCode($('#roomCode').value);
+    toast('Joined room “' + code + '” — now open UniDrop on the other device and join the same code', 'success');
+    maybeShowRoomLink(code);
+  } catch (e) {
+    toast(e.message || String(e), 'error');
+    renderPeers();
+  } finally { btn.disabled = false; }
+};
+
+$('#invCreate').onclick = async () => {
+  const b = $('#invCreate'); b.disabled = true;
+  try {
+    $('#invOffer').value = await createInvite();
+    $('#invOfferCopy').disabled = false;
+    $('#invReplyWrap').hidden = false;
+    toast('Invite created — send it to the other device (any chat app works)', 'success');
+  } catch (e) { toast(e.message || String(e), 'error'); }
+  finally { b.disabled = false; }
+};
+$('#invOfferCopy').onclick = () => copyText($('#invOffer').value).then(ok => toast(ok ? 'Invite code copied' : 'Copy failed — select & copy manually', ok ? 'success' : 'warn'));
+$('#invAnswer').onclick = async () => {
+  const b = $('#invAnswer'); b.disabled = true;
+  try {
+    $('#invAnswerOut').value = await acceptInvite($('#invOfferIn').value);
+    $('#invAnswerCopy').disabled = false;
+    toast('Reply created — send it back to the inviting device to finish', 'success');
+  } catch (e) { toast(e.message || 'Invalid invite code', 'error'); }
+  finally { b.disabled = false; }
+};
+$('#invAnswerCopy').onclick = () => copyText($('#invAnswerOut').value).then(ok => toast(ok ? 'Reply code copied' : 'Copy failed — select & copy manually', ok ? 'success' : 'warn'));
+$('#invAcceptReply').onclick = async () => {
+  try { await acceptReply($('#invReplyIn').value); }
+  catch (e) { toast(e.message || 'Invalid reply code', 'error'); }
+};
+
+function sendFiles(files) {
+  const targets = resolveTargets();
+  if (!targets.length) { toast('Connect a device first — pair above', 'warn'); return; }
+  files = [...files].filter(f => f && (f.size >= 0));
+  if (!files.length) return;
+  for (const f of files) for (const t of targets) enqueue(t, { kind: 'file', file: f, ac: new AbortController() });
+  toast('Queued ' + files.length + ' file' + (files.length > 1 ? 's' : '') + ' → ' + targets.length + ' device' + (targets.length > 1 ? 's' : ''));
+}
+$('#drop').onclick = () => $('#fileInput').click();
+$('#drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#fileInput').click(); } };
+$('#fileInput').onchange = e => { sendFiles(e.target.files); e.target.value = ''; };
+for (const ev of ['dragover', 'dragenter']) $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('drag'); });
+for (const ev of ['dragleave', 'drop']) $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('drag'); });
+$('#drop').addEventListener('drop', e => sendFiles(e.dataTransfer.files));
+document.addEventListener('paste', e => {
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+  const files = [...((e.clipboardData && e.clipboardData.files) || [])];
+  if (files.length) { e.preventDefault(); sendFiles(files); }
+});
+$('#textSend').onclick = () => {
+  const text = $('#textIn').value.trim();
+  if (!text) { toast('Type some text first', 'warn'); return; }
+  const targets = resolveTargets();
+  if (!targets.length) { toast('Connect a device first — pair above', 'warn'); return; }
+  for (const t of targets) enqueue(t, { kind: 'text', text });
+  $('#textIn').value = '';
+};
+window.addEventListener('beforeunload', e => {
+  const busy = [...peers.values()].some(p => p.incoming || p.queue.length);
+  if (busy) { e.preventDefault(); e.returnValue = 'A transfer is in progress'; }
+});
+if (!IFRAME_ROLE && !SELFTEST) {
+  const r = URL_PARAMS.get('room');
+  if (r) { $('#roomCode').value = r; joinRoomCode(r).then(c => maybeShowRoomLink(c)).catch(e => toast(e.message || String(e), 'error')); }
+}
+
+/* ---------- debug/test hooks ---------- */
+window.__uni = {
+  me, createInvite, acceptInvite, acceptReply, joinRoomCode,
+  sendTextAll: t => { for (const p of [...peers.values()]) enqueue(p, { kind: 'text', text: t }); },
+  state() {
+    return {
+      peers: [...peers.values()].map(p => ({ name: p.name, emoji: p.emoji, platform: p.platform })),
+      out: outJobs.map(j => ({ kind: j.kind, name: j.kind === 'text' ? 'text' : j.file.name, status: j.status })),
+      in: received.map(r => r.kind === 'text' ? { kind: 'text', text: r.text.slice(0, 300) } : { kind: 'file', name: r.name, size: r.size, hash: r.hash })
+    };
+  }
+};
+
+/* ============================================================
+   Built-in self-test — drives two real instances (iframes)
+   through a genuine handshake and verifies transfers by hash
+   ============================================================ */
+async function sha256(buf) { try { return buf2hex(await crypto.subtle.digest('SHA-256', buf)); } catch (e) { return null; } }
+function makeBytes(size, seed) {
+  const u = new Uint8Array(size);
+  let s = (seed >>> 0) || 123456789;
+  for (let i = 0; i < size; i++) { s = (Math.imul(s, 1664525) + 1013904222) >>> 0; u[i] = s & 255; }
+  return u;
+}
+if (IFRAME_ROLE) {
+  document.body.classList.add('iframe-mode');
+  setupIframeTest(IFRAME_ROLE);
+} else if (SELFTEST) {
+  runSelfTest(SELFTEST);
+}
+function setupIframeTest(role) {
+  const post = (evt, data) => { try { parent.postMessage(Object.assign({ __udt: 1, role, evt }, data), '*'); } catch (e) {} };
+  addEventListener('message', async e => {
+    const d = e.data;
+    if (!d || d.__udt !== 1 || d.role) return;
+    try {
+      switch (d.cmd) {
+        case 'createInvite': post('invite', { code: await createInvite() }); break;
+        case 'acceptInvite': post('reply', { reply: await acceptInvite(d.code) }); break;
+        case 'acceptReply': await acceptReply(d.code); post('ok'); break;
+        case 'joinRoom': await joinRoomCode(d.code); post('joined'); break;
+        case 'sendText': {
+          const targets = [...peers.values()];
+          for (const t of targets) enqueue(t, { kind: 'text', text: d.text });
+          post('queued', { n: targets.length });
+          break;
+        }
+        case 'sendFile': {
+          const bytes = makeBytes(d.size, d.seed);
+          const hash = await sha256(bytes);
+          const file = new File([bytes], d.name, { type: 'application/octet-stream' });
+          const targets = [...peers.values()];
+          for (const t of targets) enqueue(t, { kind: 'file', file, ac: new AbortController() });
+          post('queued', { n: targets.length, hash });
+          break;
+        }
+        case 'state': post('state', window.__uni.state()); break;
+      }
+    } catch (err) { post('error', { message: String(err && err.message || err) }); }
+  });
+  post('ready', {});
+}
+function runSelfTest(mode) {
+  const ov = document.createElement('div');
+  ov.id = 'stOverlay';
+  ov.innerHTML = '<h2>🛸 UniDrop self-test</h2><div class="stmode">mode: ' + mode + ' — two real instances connect through a ' +
+    (mode === 'room' ? 'room-code (public relay) handshake' : 'copy-paste invite handshake') +
+    ' and verify transfers by SHA-256</div><div id="stLog"></div><div id="stBadge" hidden></div>';
+  document.body.appendChild(ov);
+  const logEl = ov.querySelector('#stLog'), badge = ov.querySelector('#stBadge');
+  const log = (cls, msg) => {
+    const d = document.createElement('div');
+    d.className = 'strow ' + cls;
+    d.textContent = msg;
+    logEl.appendChild(d);
+    ov.scrollTop = ov.scrollHeight;
+    console.log('[selftest]', cls, msg);
+  };
+  const base = location.href.split(/[?#]/)[0];
+  const frames = {};
+  for (const role of ['a', 'b']) {
+    const f = document.createElement('iframe');
+    f.src = base + '?if=' + role;
+    f.style.cssText = 'width:min(520px,94vw);height:300px;border:1px solid #223;background:#0a0e1f;border-radius:8px';
+    frames[role] = f;
+    ov.appendChild(f);
+  }
+  const inboxes = { a: [], b: [] };
+  const pending = new Map();
+  addEventListener('message', e => {
+    const d = e.data;
+    if (!d || d.__udt !== 1 || !d.role) return;
+    if (d.evt === 'error') log('fail', '   [' + d.role + '] ' + d.message);
+    inboxes[d.role].push(d);
+    const w = pending.get(d.role + '|' + d.evt);
+    if (w) { pending.delete(d.role + '|' + d.evt); w(d); }
+  });
+  const once = (role, evt, timeout) => new Promise((res, rej) => {
+    const idx = inboxes[role].findIndex(x => x.evt === evt);
+    if (idx >= 0) return res(inboxes[role].splice(idx, 1)[0]);
+    const k = role + '|' + evt;
+    const t = setTimeout(() => { pending.delete(k); rej(new Error('timeout waiting for ' + role + ' → ' + evt)); }, timeout || 15000);
+    pending.set(k, d => { clearTimeout(t); res(d); });
+  });
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const cmd = (role, payload) => frames[role].contentWindow.postMessage(Object.assign({ __udt: 1 }, payload), '*');
+  const stateOf = async role => { inboxes[role].length = 0; cmd(role, { cmd: 'state' }); return once(role, 'state', 10000); };
+  const waitUntil = async (fn, timeout, label) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout) { if (await fn()) return; await sleep(400); }
+    throw new Error('timeout: ' + label);
+  };
+  const results = [];
+  const step = async (name, fn) => {
+    try { await fn(); log('pass', '✓ ' + name); results.push(true); }
+    catch (e) { log('fail', '✗ ' + name + ' — ' + (e && e.message || e)); results.push(false); }
+  };
+  (async () => {
+    await step('both app instances loaded', () => Promise.all([once('a', 'ready', 20000), once('b', 'ready', 20000)]));
+    if (mode === 'manual') {
+      let invite, reply;
+      await step('A creates invite code', async () => {
+        cmd('a', { cmd: 'createInvite' });
+        invite = (await once('a', 'invite', 25000)).code;
+        log('info', '   invite size: ' + fmtBytes(invite.length));
+      });
+      await step('B accepts invite, creates reply', async () => {
+        cmd('b', { cmd: 'acceptInvite', code: invite });
+        reply = (await once('b', 'reply', 25000)).reply;
+      });
+      await step('A accepts reply — WebRTC opens', async () => {
+        cmd('a', { cmd: 'acceptReply', code: reply });
+        await once('a', 'ok', 25000);
+      });
+    } else {
+      const code = 'st-' + uid();
+      await step('both devices join room', async () => {
+        cmd('b', { cmd: 'joinRoom', code });
+        cmd('a', { cmd: 'joinRoom', code });
+        await once('b', 'joined', 60000);
+        await once('a', 'joined', 60000);
+      });
+    }
+    await step('devices discover each other', () => waitUntil(async () => {
+      const a = await stateOf('a'), b = await stateOf('b');
+      return a.peers.length >= 1 && b.peers.length >= 1;
+    }, mode === 'room' ? 90000 : 30000, 'peer discovery'));
+    await step('text B → A', async () => {
+      const msg = 'Hello from device B — UniDrop works! ✓ ' + uid();
+      cmd('b', { cmd: 'sendText', text: msg });
+      await once('b', 'queued', 10000);
+      await waitUntil(async () => {
+        const a = await stateOf('a');
+        return a.in.some(r => r.kind === 'text' && r.text === msg);
+      }, 20000, 'text arrival');
+    });
+    await step('file A → B — 3.5 MB chunked, hash-verified', async () => {
+      const size = 3.5 * 1024 * 1024, seed = 42;
+      cmd('a', { cmd: 'sendFile', name: 'st-3.5mb.bin', size, seed });
+      const q = await once('a', 'queued', 10000);
+      await waitUntil(async () => {
+        const a = await stateOf('a');
+        if (!a.out.some(j => j.name === 'st-3.5mb.bin' && j.status === 'done')) return false;
+        const b = await stateOf('b');
+        const f = b.in.find(r => r.kind === 'file' && r.name === 'st-3.5mb.bin');
+        return f && f.size === size && (!q.hash || f.hash === q.hash);
+      }, 90000, '3.5 MB transfer');
+    });
+    await step('file B → A — 1-byte edge case, hash-verified', async () => {
+      cmd('b', { cmd: 'sendFile', name: 'st-tiny.bin', size: 1, seed: 7 });
+      const q = await once('b', 'queued', 10000);
+      await waitUntil(async () => {
+        const a = await stateOf('a');
+        const f = a.in.find(r => r.kind === 'file' && r.name === 'st-tiny.bin');
+        return f && f.size === 1 && (!q.hash || f.hash === q.hash);
+      }, 30000, 'tiny transfer');
+    });
+    const ok = results.length > 0 && results.every(Boolean);
+    badge.hidden = false;
+    badge.className = ok ? 'pass' : 'fail';
+    badge.textContent = ok ? '✅ ALL TESTS PASSED — P2P engine verified' : '❌ ' + results.filter(r => !r).length + ' test(s) failed';
+    document.title = (ok ? 'PASS' : 'FAIL') + ' — UniDrop self-test';
+  })();
+}
+/*END*/
+</script>
+</body>
+</html>
