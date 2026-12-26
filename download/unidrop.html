@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ioTUUha0r/TyZoiOAdYHrD2718PUmQe+Tbrk+lmsM60=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KtD9yNian/imwlZDLVaENW1Ib17wEn5r9sfFnGAhoMo=' 'self'; style-src 'sha256-+d8F79jzHwZ2KZTRk19pXzi9MtovtNh0VBnlDi/ULMs=' 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>UniDrop — Share anything, anywhere</title>
 <meta name="description" content="Device-to-device sharing for Windows, Mac, Android and iOS. Peer-to-peer, encrypted, no size limits, no accounts.">
 <meta name="theme-color" content="#2D3FE0">
@@ -1356,12 +1356,13 @@ const ACCEPT_TIMEOUT_MS = 60000, ACK_TIMEOUT_MS = 30000;
 const APP_ID = 'io.unidrop.p2p.v1';
 const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
 const RELIABLE_RELAYS = [
-  'wss://nostr-01.yakihonne.com',
+  'wss://nos.lol',
+  'wss://relay.damus.io',
+  'wss://relay.primal.net',
+  'wss://relay.nostr.com',
   'wss://fanfares.nostr1.com',
-  'wss://nostr.azzamo.net',
   'wss://relay.mostro.network',
-  'wss://relay.notoshi.win',
-  'wss://nostr.sathoarder.com'
+  'wss://nostr.azzamo.net'
 ];
 const TURN_URL_RE = /^turns?:[a-z0-9.\[\]:-]+(?:\?transport=(?:udp|tcp))?$/i;
 
@@ -1830,6 +1831,9 @@ function formatEta(startMs, ratio) {
 }
 function setStatus(kind, text) {
   $('#statusText').textContent = text;
+  if (!peers.size) {
+    $('#mobHeadSub').textContent = (me.name || 'This device') + ', ' + platformLabel(PLATFORM).toLowerCase() + ' · ' + text;
+  }
   const wm = $('#wireMid');
   wm.classList.toggle('searching', kind === 'searching');
   wm.classList.toggle('connected', kind === 'good');
@@ -1895,13 +1899,13 @@ function renderPeers() {
       $('#pairView').hidden = true;
       $('#connectedView').hidden = false;
     }
+    clearRoomDiag();
   } else {
     manualPairOpen = false;
     $('#peerTitle').textContent = 'No device yet';
-    setStatus(roomHandle ? 'searching' : '', roomHandle ? (roomHandle.silent ? 'Ready — scan QR or enter code' : `Looking for devices in room “${roomHandle.code}”…`) : 'Pair one below');
+    setStatus(roomHandle ? 'searching' : '', roomHandle ? (roomHandle.diagText || (roomHandle.silent ? 'Ready — scan QR or enter code' : 'Looking for other device…')) : 'Pair one below');
     $('#dropTitle').textContent = 'Drop files';
     $('#mobHeadTitle').textContent = 'UniDrop';
-    $('#mobHeadSub').textContent = me.name + ', ' + platformLabel(PLATFORM).toLowerCase() + '. Not paired.';
     $('#pairView').hidden = false;
     $('#connectedView').hidden = true;
     setWireProgress(false);
@@ -2128,6 +2132,10 @@ const sanitizeRoom = s => extractRoomInput(s).trim().toLowerCase().replace(/[^a-
 
 let roomJoinSeq = 0;
 let autoJoinTimer = null;
+let roomDiagTimer = null;
+function clearRoomDiag() {
+  if (roomDiagTimer) { clearInterval(roomDiagTimer); roomDiagTimer = null; }
+}
 function scheduleAutoRoomJoin(code, delayMs = 150) {
   if (autoJoinTimer) clearTimeout(autoJoinTimer);
   autoJoinTimer = setTimeout(() => {
@@ -2137,6 +2145,7 @@ function scheduleAutoRoomJoin(code, delayMs = 150) {
 }
 async function joinRoomCode(raw, opts = {}) {
   if (autoJoinTimer) { clearTimeout(autoJoinTimer); autoJoinTimer = null; }
+  clearRoomDiag();
   const code = sanitizeRoom(raw);
   if (!code) throw new Error('Enter a room code first');
   if (code.replace(/-/g, '').length < 12) throw new Error('Room code must be at least 12 characters');
@@ -2153,7 +2162,7 @@ async function joinRoomCode(raw, opts = {}) {
     setStatus('', 'Offline — use Pair offline on same Wi-Fi');
     return code;
   }
-  setStatus('searching', silent ? 'Ready — scan QR or enter code' : 'Connecting…');
+  setStatus('searching', silent ? 'Ready — scan QR or enter code' : 'Connecting to relays…');
   const mod = await loadTrystero();
   if (mySeq !== roomJoinSeq) return null;
   if (roomHandle) {
@@ -2166,19 +2175,122 @@ async function joinRoomCode(raw, opts = {}) {
   blockedPeers.clear();
   roomLocked = false;
   updateRoomLockUI();
+
+  const iceCfg = getIceConfig();
+  const turnConfigured = iceCfg.iceServers.some(s => String(Array.isArray(s.urls) ? s.urls[0] : s.urls).startsWith('turn'));
+  const handleRef = { room: null, code, pass: curPass, turn: curTurn, silent, diagText: '', sawPeer: false, peerSeenAt: 0, warnedFail: false, warnedNoRelays: false, warnedWaiting: false };
+  const updRoomDiag = (kind, msg) => {
+    if (roomHandle !== handleRef || peers.size) return;
+    handleRef.diagText = msg;
+    setStatus(kind, msg);
+  };
+  const onRemoteSignalSeen = () => {
+    if (roomHandle !== handleRef || peers.size || handleRef.sawPeer) return;
+    handleRef.sawPeer = true;
+    handleRef.peerSeenAt = Date.now();
+    updRoomDiag('searching', 'Device found — connecting directly…');
+    toast('Other device found — connecting…');
+  };
+  const onIceBlocked = () => {
+    if (roomHandle !== handleRef || peers.size || handleRef.warnedFail) return;
+    handleRef.warnedFail = true;
+    const msg = turnConfigured
+      ? 'Found device, but TURN relay failed — check relay settings'
+      : 'Network blocked direct WebRTC — use same Wi-Fi or add TURN relay';
+    updRoomDiag('', msg);
+    toast(msg, 'error');
+  };
+  const BasePC = window.RTCPeerConnection;
+  class TrackedPC extends BasePC {
+    constructor(cfg) {
+      super(cfg);
+      this.addEventListener('iceconnectionstatechange', () => {
+        const st = this.iceConnectionState;
+        if (st === 'checking') onRemoteSignalSeen();
+        else if (st === 'failed') onIceBlocked();
+      });
+      this.addEventListener('connectionstatechange', () => {
+        if (this.connectionState === 'failed') onIceBlocked();
+      });
+    }
+    setRemoteDescription(desc) {
+      onRemoteSignalSeen();
+      return super.setRemoteDescription(desc);
+    }
+  }
+
   const roomCfg = {
     appId: APP_ID,
     maxReceiveBytes: MAX_FILE_BYTES,
-    rtcConfig: getIceConfig(),
+    rtcConfig: iceCfg,
+    rtcPolyfill: TrackedPC,
     relayConfig: { urls: RELIABLE_RELAYS }
   };
   if (pass) roomCfg.password = pass;
   const room = mod.joinRoom(roomCfg, code);
-  roomHandle = { room, code, pass: curPass, turn: curTurn, silent };
+  handleRef.room = room;
+  roomHandle = handleRef;
   room.onError(err => {
     console.warn('[room]', err && err.code, err && err.message);
-    if (!silent) toast('Room: ' + (err && err.message || 'error'), 'warn');
+    if (!err) return;
+    if (err.code === 'peer-connect-failed') {
+      onIceBlocked();
+      return;
+    }
+    if (err.code === 'decrypt-failed') {
+      const m = 'Wrong Shared passphrase for this room — check Privacy and network';
+      updRoomDiag('', m);
+      toast(m, 'error');
+      return;
+    }
+    if (err.code === 'handshake-failed') {
+      toast('Connection handshake failed — retry or refresh both devices', 'error');
+      return;
+    }
+    if (err.code === 'relay-failed') {
+      if (!silent || (typeof navigator !== 'undefined' && navigator.onLine !== false)) {
+        const m = 'Relays unreachable — check internet or use Pair offline';
+        updRoomDiag('', m);
+        if (!silent) toast(m, 'error');
+      }
+      return;
+    }
+    if (!silent) toast('Room: ' + (err.message || 'error'), 'warn');
   });
+
+  const joinedAt = Date.now();
+  roomDiagTimer = setInterval(() => {
+    if (roomHandle !== handleRef || peers.size) { clearRoomDiag(); return; }
+    let openRelays = 0;
+    try {
+      const socks = typeof mod.getRelaySockets === 'function' ? mod.getRelaySockets() : {};
+      for (const s of Object.values(socks || {})) if (s && s.readyState === 1) openRelays++;
+    } catch (e) {}
+    const elapsed = Date.now() - joinedAt;
+    if (handleRef.sawPeer) {
+      if (!handleRef.warnedFail && Date.now() - handleRef.peerSeenAt > 12000) {
+        onIceBlocked();
+      }
+      return;
+    }
+    if (openRelays === 0) {
+      if (elapsed > 5000 && !handleRef.warnedNoRelays) {
+        handleRef.warnedNoRelays = true;
+        const m = 'Relays unreachable — check internet or tap Pair offline';
+        updRoomDiag('', m);
+        if (!silent) toast(m, 'warn');
+      }
+    } else {
+      if (!silent && elapsed > 12000 && !handleRef.warnedWaiting) {
+        handleRef.warnedWaiting = true;
+        const m = `Waiting (${openRelays}/${RELIABLE_RELAYS.length} relays) — refresh the other screen or check passphrase`;
+        updRoomDiag('searching', m);
+        toast('Still waiting — make sure the other screen was refreshed cleanly', 'warn');
+      } else if (!handleRef.warnedWaiting && !handleRef.warnedFail) {
+        updRoomDiag('searching', (silent ? 'Ready — scan QR or enter code' : 'Looking for other device') + ` · ${openRelays}/${RELIABLE_RELAYS.length} relays`);
+      }
+    }
+  }, 1000);
 
   const acts = {};
   acts.ctrlAct = room.makeAction('ud-ctrl');
@@ -2257,7 +2369,7 @@ async function joinRoomCode(raw, opts = {}) {
   roomHandle.acts = acts;
   room.onUserJoin(({ userId }) => roomUserUp(userId), { replay: true });
   room.onUserLeave(({ userId }) => { if (peers.has('room:' + userId)) removePeer('room:' + userId); });
-  setStatus('searching', roomHandle.silent ? 'Ready — scan QR or enter code' : `Looking for devices in room “${code}”…`);
+  setStatus('searching', handleRef.diagText || (handleRef.silent ? 'Ready — scan QR or enter code' : 'Connecting to relays…'));
   return code;
 }
 function roomUserUp(userId) {
@@ -3275,6 +3387,7 @@ function confirmRoomJoin(rawCode) {
   openModal($('#promptWrap'));
   $('#promptAccept').onclick = async () => {
     closeModal($('#promptWrap'));
+    toast('Joining room — looking for other device…');
     try { await joinRoomCode(code); updateGeneratedRoomUI(code); }
     catch (e) { toast(e.message || String(e), 'error'); renderPeers(); }
   };
